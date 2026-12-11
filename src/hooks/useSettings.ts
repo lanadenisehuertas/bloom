@@ -1,9 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db'
 import { SettingsRecord } from '../db/schema'
+import { todayLocalDate } from '../lib/localDate'
 
 const DEFAULT_SETTINGS: SettingsRecord = {
-  id: 'default', lastRecalcDate: new Date().toISOString().slice(0, 10),
+  id: 'default', lastRecalcDate: todayLocalDate(),
   currentCalorieTarget: 1900, currentProteinTarget: 128,
   streakCount: 0, graceDaysAvailable: 1, graceDaysUsedThisMonth: 0,
   pushupLevel: 'pushup-wall',

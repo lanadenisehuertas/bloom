@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { db } from '../../db'
 import { checkMilestones, MilestoneId } from '../../domain/motivation'
 import { useProfile } from '../../hooks/useProfile'
+import { addDaysLocal, todayLocalDate } from '../../lib/localDate'
 
 const MILESTONE_LABELS: Record<MilestoneId, string> = {
   'first-full-pushup': 'First full push-up!',
@@ -23,14 +24,11 @@ function hasSevenConsecutiveLoggedDays(logs: { date: string }[]): boolean {
   const sortedDates = [...loggedDates].sort()
   for (const startDate of sortedDates) {
     let allPresent = true
-    const cursor = new Date(startDate)
     for (let i = 0; i < 7; i++) {
-      const dateStr = cursor.toISOString().slice(0, 10)
-      if (!loggedDates.has(dateStr)) {
+      if (!loggedDates.has(addDaysLocal(startDate, i))) {
         allPresent = false
         break
       }
-      cursor.setDate(cursor.getDate() + 1)
     }
     if (allPresent) return true
   }
@@ -85,7 +83,7 @@ export function useMilestones() {
       alreadyUnlocked,
     })
     if (newlyUnlocked.length === 0) return
-    const today = new Date().toISOString().slice(0, 10)
+    const today = todayLocalDate()
     for (const id of newlyUnlocked) {
       void db.milestones.put({ id, unlockedDate: today, label: MILESTONE_LABELS[id] ?? id })
     }

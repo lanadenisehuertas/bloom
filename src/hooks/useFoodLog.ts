@@ -20,19 +20,20 @@ export function useFoodLog(date: string = todayLocalDate()) {
   const entries = useLiveQuery(() => db.foodLogs.where('date').equals(date).sortBy('loggedAt'), [date]) ?? []
   const totals = computeDailyTotals(entries)
 
-  async function logFood(input: LogFoodInput) {
+  /** Resolves to the new row's id, so the caller can offer an undo. */
+  async function logFood(input: LogFoodInput): Promise<number> {
     const entry: FoodLogEntry = {
       date,
       loggedAt: new Date().toISOString(),
       ...input,
     }
-    await db.foodLogs.add(entry)
+    return (await db.foodLogs.add(entry)) as number
   }
 
   /** Re-logs a past entry as-is (today, right now) — the "log again" pattern
    *  research flagged as one of the highest-leverage low-friction features. */
   async function logAgain(entry: FoodLogEntry) {
-    await logFood({
+    return logFood({
       slot: entry.slot,
       foodId: entry.foodId,
       name: entry.name,
@@ -47,7 +48,12 @@ export function useFoodLog(date: string = todayLocalDate()) {
     await db.foodLogs.delete(id)
   }
 
-  return { date, entries, totals, logFood, logAgain, removeEntry }
+  /** Puts a removed row back exactly as it was (same id, same time). */
+  async function restoreEntry(entry: FoodLogEntry) {
+    await db.foodLogs.put(entry)
+  }
+
+  return { date, entries, totals, logFood, logAgain, removeEntry, restoreEntry }
 }
 
 /**

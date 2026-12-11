@@ -1,9 +1,14 @@
-import { useState } from 'react'
-import { ArrowUpRight, Sparkles, TrendingUp, HeartPulse, CheckCircle2 } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Zap, Play } from 'lucide-react'
+import { FocusSession, FocusItem } from './FocusSession'
+import { Celebration } from './Celebration'
+import { useMotivationState } from '../dashboard/useMotivationState'
+import { ArrowUpRight, TrendingUp, HeartPulse, CheckCircle2 } from 'lucide-react'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
-import { Pill } from '../../components/Pill'
-import { getScheduledDay } from '../../data/workoutProgram'
+import { getScheduledDay, WORKOUT_DAYS } from '../../data/workoutProgram'
+import { RestTimer, SetChips, useSetProgress } from './SetTracker'
 import { getExercise, PUSHUP_PROGRESSION, nextPushupLevel } from '../../data/exercises'
 import { MUSCLE_GROUP_LABELS } from '../../data/muscleGroups'
 import { useWorkoutLog } from '../../hooks/useWorkoutLog'
@@ -19,6 +24,7 @@ import {
 } from '../../domain/workoutProgram'
 import { db } from '../../db'
 import { WorkoutLogExercise } from '../../db/schema'
+import { todayLocalDate } from '../../lib/localDate'
 
 /** Exercises that bear weight on one leg — offer a support note when joint pain
  *  was flagged this week, rather than only swapping the cardio finisher. */
@@ -41,25 +47,54 @@ function isRepRangeExercise(reps: string): boolean {
 }
 
 export function WorkoutPlayer() {
-  const day = getScheduledDay(new Date().getDay())
+  const scheduledDay = getScheduledDay(new Date().getDay())
   const { logWorkout, logs } = useWorkoutLog()
-  const { phase } = useCycle()
+  const { phase, cycleContext } = useCycle()
   const { settings, updateSettings } = useSettings()
   const { jointPainFlagged } = useWellbeingState()
-  const modifier = phase ? applyCyclePhaseModifier(day, phase) : null
+  const modifier = phase ? applyCyclePhaseModifier(scheduledDay, phase, cycleContext) : null
+  // On a period day the card offers the gentle session in place of today's plan.
+  const [swappedToRecovery, setSwappedToRecovery] = useState(false)
+  const day = swappedToRecovery ? WORKOUT_DAYS.recovery : scheduledDay
+  const [setsDone, setSetsDone] = useSetProgress(`bloom-sets-${todayLocalDate()}-${day.id}`)
+  const [rest, setRest] = useState<{ endsAt: number; total: number } | null>(null)
+  const endRest = useCallback(() => setRest(null), [])
+  const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const focusMode = params.get('focus') === 'mini' ? 'mini' : params.get('focus') === 'full' ? 'full' : null
+  const { streak } = useMotivationState()
+  const startedAt = useRef<number | null>(null)
+  const [celebration, setCelebration] = useState<{ minimal: boolean; sets: number; minutes: number } | null>(null)
+  const totalSets = day.exercises.reduce((sum, e) => sum + e.sets, 0)
+  const doneSets = day.exercises.reduce((sum, e, i) => sum + Math.min(setsDone[`${i}-${e.exerciseId}`] ?? 0, e.sets), 0)
   const [hitTopOfRange, setHitTopOfRange] = useState<Record<string, boolean>>({})
   const [overloadSuggestions, setOverloadSuggestions] = useState<string[]>([])
   const [repCeilingSuggestions, setRepCeilingSuggestions] = useState<string[]>([])
   const [readyToLevelUp, setReadyToLevelUp] = useState(false)
+  const [saving, setSaving] = useState(false)
 
   const pushupLevel = settings.pushupLevel ?? PUSHUP_PROGRESSION[0]
-  // Matches the date convention logWorkout writes with below (and the one
-  // dailyLogs/useTodayLog already use) — a plain UTC date string, not the local
-  // one newer tables use, so "today's log" actually matches what was just saved.
-  const todayIso = new Date().toISOString().slice(0, 10)
+  const todayIso = todayLocalDate()
   const todaysLog = logs.find((l) => l.date === todayIso)
 
-  async function complete(completion: 'full' | 'minimal') {
+  async function complete(completion: 'full' | 'minimal', setsForCelebration?: number) {
+    setSaving(true)
+    try {
+      await saveSession(completion)
+      setRest(null)
+      setCelebration({
+        minimal: completion === 'minimal',
+        sets: setsForCelebration ?? (completion === 'full' ? totalSets : doneSets),
+        minutes: startedAt.current ? Math.max(1, Math.round((Date.now() - startedAt.current) / 60000)) : 0,
+      })
+    } finally {
+      setSaving(false)
+    }
+    // Land her on the confirmation card at the top, not mid-list.
+    document.getElementById('main')?.scrollTo?.({ top: 0, behavior: 'smooth' })
+  }
+
+  async function saveSession(completion: 'full' | 'minimal') {
     const overloadCandidates: string[] = []
     // Once a rep range's own ceiling is high enough to be an endurance range
     // rather than a hypertrophy one, "add a rep" stops being useful advice —
@@ -105,7 +140,7 @@ export function WorkoutPlayer() {
     }
 
     await logWorkout({
-      date: new Date().toISOString().slice(0, 10),
+      date: todayIso,
       workoutDayId: day.id,
       exercises,
       completed: completion,
@@ -127,6 +162,50 @@ export function WorkoutPlayer() {
     }
   }
 
+  // Everything the guided session needs, resolved once (push-up level, joint-pain
+  // swaps and the cycle rep cut all applied).
+  const focusItems: FocusItem[] = day.exercises.map((pe, index) => {
+    const exercise = getExercise(resolveExerciseId(pe.exerciseId, pushupLevel, jointPainFlagged))
+    const cut = swappedToRecovery ? 0 : (modifier?.repReductionPct ?? 0)
+    const plain = /^\d+$/.test(pe.reps)
+    return {
+      key: `${index}-${pe.exerciseId}`,
+      name: exercise.name,
+      muscleLabel: MUSCLE_GROUP_LABELS[exercise.muscleGroup],
+      sets: pe.sets,
+      reps: cut > 0 && plain ? String(Math.max(1, Math.round(Number(pe.reps) * (1 - cut / 100)))) : pe.reps,
+      cues: exercise.cues,
+      videoUrl: buildFormVideoLinks(exercise.name).youtube,
+      accent: STEP_ACCENTS[index % STEP_ACCENTS.length],
+    }
+  })
+  // The mini session is the first three moves: about ten minutes, logged as a
+  // Minimum Viable Day. Built for "I really don't feel like it".
+  const sessionItems = focusMode === 'mini' ? focusItems.slice(0, 3) : focusItems
+
+  function openFocus(mode: 'full' | 'mini') {
+    startedAt.current ??= Date.now()
+    setParams({ focus: mode }, { replace: true })
+  }
+  const closeFocus = useCallback(() => setParams({}, { replace: true }), [setParams])
+
+  useEffect(() => {
+    if (focusMode) startedAt.current ??= Date.now()
+  }, [focusMode])
+
+  const celebrationLayer = celebration && (
+    <Celebration
+      minimal={celebration.minimal}
+      setsDone={celebration.sets}
+      minutes={celebration.minutes}
+      streak={streak}
+      onDone={() => {
+        setCelebration(null)
+        navigate('/')
+      }}
+    />
+  )
+
   if (day.id === 'rest') {
     return (
       <div className="space-y-4">
@@ -135,8 +214,7 @@ export function WorkoutPlayer() {
           <h1 className="font-display text-3xl font-extrabold leading-tight">{day.title}</h1>
         </header>
         <Card tone="mint">
-          <Pill className="bg-ink-900/10">Take it easy</Pill>
-          <p className="mt-2 font-body text-[15px] font-medium leading-snug">
+          <p className="font-body text-[15px] font-medium leading-snug">
             Today's a rest day. Take stock of the week — weigh in, jot down your measurements, and
             notice how you're feeling. No workout to log today.
           </p>
@@ -146,12 +224,53 @@ export function WorkoutPlayer() {
   }
 
   return (
-    <div className="space-y-4 pb-52">
+    <div className="space-y-4">
       <header className="px-1">
         <p className="numerals text-label font-medium text-ink-500">
-          {day.durationMinutes} min · {day.exercises.length} exercises
+          {day.durationMinutes} min · {day.exercises.length} {day.exercises.length === 1 ? 'exercise' : 'exercises'}
+          {modifier ? ` · ${modifier.restSeconds}s rest between sets` : ''}
         </p>
         <h1 className="font-display text-3xl font-extrabold leading-tight">{day.title}</h1>
+        <div className="mt-3 flex items-center gap-3">
+          <div
+            className="h-2.5 flex-1 overflow-hidden rounded-full bg-cream-edge"
+            role="progressbar"
+            aria-label="Sets done"
+            aria-valuemin={0}
+            aria-valuemax={totalSets}
+            aria-valuenow={doneSets}
+          >
+            <div
+              className="h-full origin-left rounded-full bg-forest transition-transform duration-500 [transition-timing-function:var(--ease-out)]"
+              style={{ transform: `scaleX(${totalSets ? doneSets / totalSets : 0})` }}
+            />
+          </div>
+          <span className="numerals text-label font-bold">
+            {doneSets}/{totalSets} sets
+          </span>
+        </div>
+        {todaysLog?.completed !== 'full' && (
+          <div className="mt-4 grid grid-cols-[1fr_auto] gap-2">
+            <button
+              type="button"
+              onClick={() => openFocus('full')}
+              className="nudge flex min-h-[56px] items-center justify-center gap-2 rounded-full bg-sun px-5 font-display text-lg font-extrabold text-ink-900 transition-transform duration-200 active:scale-[0.97]"
+            >
+              <Play size={20} fill="currentColor" aria-hidden="true" />
+              {todaysLog ? 'Finish full session' : doneSets > 0 ? 'Resume session' : 'Start session'}
+            </button>
+            {!todaysLog && day.exercises.length > 3 && (
+              <button
+                type="button"
+                onClick={() => openFocus('mini')}
+                className="flex min-h-[56px] items-center justify-center gap-1.5 rounded-full bg-ink-900 px-4 text-[15px] font-bold text-white transition-transform duration-200 active:scale-[0.97]"
+              >
+                <Zap size={17} aria-hidden="true" />
+                10-min mini
+              </button>
+            )}
+          </div>
+        )}
       </header>
 
       {/* Unconditional confirmation — logging a workout should always be visibly
@@ -159,37 +278,40 @@ export function WorkoutPlayer() {
           cards below are conditional (rep ceiling, level-up); this isn't. */}
       {todaysLog && (
         <Card tone="mint">
-          <Pill className="bg-ink-900/10">
-            <CheckCircle2 size={13} aria-hidden="true" />
-            Logged for today
-          </Pill>
-          <p className="mt-2 font-body text-[15px] font-medium leading-snug">
-            {todaysLog.completed === 'full'
-              ? "Nice work — today's full session is saved."
-              : 'Saved as a Minimum Viable Day — showing up counts.'}
+          <p className="flex items-start gap-3 font-body text-[15px] font-medium leading-snug">
+            <CheckCircle2 size={20} aria-hidden="true" className="mt-px shrink-0" />
+            <span>
+              <strong className="font-bold">Logged for today.</strong>{' '}
+              {todaysLog.completed === 'full'
+                ? "Today's full session is saved."
+                : 'Saved as a mini day. Showing up counts, and you can still log the full session.'}
+            </span>
           </p>
         </Card>
       )}
 
       {jointPainFlagged && (
         <Card tone="lilac">
-          <Pill className="bg-ink-900/10">
-            <HeartPulse size={13} aria-hidden="true" />
-            From your check-in
-          </Pill>
-          <p className="mt-2 font-body text-[15px] font-medium leading-snug">
-            You flagged joint pain this week, so today's cardio finisher (if any) is swapped to a
+          <p className="flex items-start gap-2 font-body text-[15px] font-medium leading-snug">
+            <HeartPulse size={20} aria-hidden="true" className="mt-px shrink-0" />
+            <span>
+            <strong className="font-bold">From your check-in:</strong> you flagged joint pain this week, so today's cardio finisher (if any) is swapped to a
             gentler, low-impact version, and single-leg moves are worth doing near a wall or chair for support.
+            </span>
           </p>
         </Card>
       )}
 
       {modifier?.suggestSwapToRecovery && (
         <Card tone="lilac">
-          <Pill className="bg-ink-900/10">Period</Pill>
-          <p className="mt-2 font-body text-[15px] font-medium leading-snug">
-            Today's your period — full permission to keep this light or swap to recovery if you need it.
+          <p className="font-body text-[15px] font-medium leading-snug">
+            <strong className="font-bold">Period day.</strong> Full permission to keep this light or swap to recovery if you need it.
           </p>
+          {scheduledDay.id !== 'recovery' && !todaysLog && (
+            <Button variant="onColor" className="mt-3" onClick={() => setSwappedToRecovery((v) => !v)}>
+              {swappedToRecovery ? `Back to ${scheduledDay.title}` : 'Swap to a 10-min recovery flow'}
+            </Button>
+          )}
         </Card>
       )}
 
@@ -197,9 +319,8 @@ export function WorkoutPlayer() {
         <Card tone="sun">
           {/* Deliberately not "Peak energy" — the test matches /peak energy/i by
               text and a second match here would make the query ambiguous. */}
-          <Pill className="bg-ink-900/10">Ovulation</Pill>
-          <p className="mt-2 font-body text-[15px] font-medium leading-snug">
-            Peak energy day — if you're feeling strong, today's a good day to test a max clean rep or a bit
+          <p className="font-body text-[15px] font-medium leading-snug">
+            <strong className="font-bold">Ovulation.</strong> Peak energy day — if you're feeling strong, today's a good day to test a max clean rep or a bit
             more resistance.
           </p>
         </Card>
@@ -207,9 +328,8 @@ export function WorkoutPlayer() {
 
       {modifier?.nudgeProgressiveOverload && (
         <Card tone="mint">
-          <Pill className="bg-ink-900/10">High capacity</Pill>
-          <p className="mt-2 font-body text-[15px] font-medium leading-snug">
-            This is typically your highest-capacity week — consider adding a rep or a little resistance if
+          <p className="font-body text-[15px] font-medium leading-snug">
+            <strong className="font-bold">High-capacity week.</strong> This is typically your highest-capacity week — consider adding a rep or a little resistance if
             today's sets feel easy.
           </p>
         </Card>
@@ -220,9 +340,8 @@ export function WorkoutPlayer() {
         !modifier.testDay &&
         !modifier.nudgeProgressiveOverload && (
           <Card tone="sky">
-            <Pill className="bg-ink-900/10">This week</Pill>
-            <p className="mt-2 font-body text-[15px] font-medium leading-snug">
-              {modifier.lowerBarMessage}
+            <p className="font-body text-[15px] font-medium leading-snug">
+              <strong className="font-bold">This week:</strong> {modifier.lowerBarMessage}
             </p>
           </Card>
         )}
@@ -231,14 +350,14 @@ export function WorkoutPlayer() {
         const resolvedId = resolveExerciseId(programExercise.exerciseId, pushupLevel, jointPainFlagged)
         const exercise = getExercise(resolvedId)
         const videoLinks = buildFormVideoLinks(exercise.name)
-        const repReductionPct = modifier?.repReductionPct ?? 0
+        const repReductionPct = swappedToRecovery ? 0 : (modifier?.repReductionPct ?? 0)
         const isPlainNumberReps = /^\d+$/.test(programExercise.reps)
         const displayedReps =
           repReductionPct > 0 && isPlainNumberReps
             ? Math.max(1, Math.round(Number.parseInt(programExercise.reps, 10) * (1 - repReductionPct / 100)))
             : programExercise.reps
         return (
-          <Card key={exercise.id} tone="white">
+          <Card key={`${index}-${exercise.id}`} tone="white" className="!pb-2">
             <div className="flex items-start gap-3">
               <span
                 aria-hidden="true"
@@ -247,10 +366,10 @@ export function WorkoutPlayer() {
                 {index + 1}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-micro font-bold uppercase text-ink-500">
-                  {MUSCLE_GROUP_LABELS[exercise.muscleGroup]}
-                </p>
                 <h3 className="font-display text-lg font-bold leading-snug">{exercise.name}</h3>
+                <span className="block text-label font-medium text-ink-500">
+                  {MUSCLE_GROUP_LABELS[exercise.muscleGroup]}
+                </span>
               </div>
             </div>
             {/* Keep this the FIRST <p> in the card — WorkoutPlayer.test.tsx reads the
@@ -270,6 +389,18 @@ export function WorkoutPlayer() {
                 (today: aim for ~30% fewer reps, or whatever feels sustainable)
               </p>
             )}
+            <SetChips
+              exerciseName={exercise.name}
+              sets={programExercise.sets}
+              done={setsDone[`${index}-${programExercise.exerciseId}`] ?? 0}
+              onChange={(next, ticked) => {
+                setSetsDone((prev) => ({ ...prev, [`${index}-${programExercise.exerciseId}`]: next }))
+                // Rest only between sets — not after the last set of the exercise.
+                const restFor = modifier?.restSeconds ?? 60
+                if (ticked && next < programExercise.sets) setRest({ endsAt: Date.now() + restFor * 1000, total: restFor })
+                else setRest(null)
+              }}
+            />
             {jointPainFlagged && SINGLE_LEG_EXERCISE_IDS.has(programExercise.exerciseId) && (
               <p className="mt-2 text-label text-ink-500">
                 (use a wall or sturdy chair for support today)
@@ -288,7 +419,10 @@ export function WorkoutPlayer() {
                 Hit the top of the range today?
               </label>
             )}
-            <details className="mt-2">
+            {/* Cues and videos share one row; an opened <details> takes the full row
+                so its list reads under the summary and the video link drops below. */}
+            <div className="mt-1 flex flex-wrap items-start gap-x-6">
+            <details className="open:basis-full">
               <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center text-label font-bold underline underline-offset-4">
                 Form cues
               </summary>
@@ -309,6 +443,7 @@ export function WorkoutPlayer() {
               Watch form videos
               <ArrowUpRight size={15} aria-hidden="true" />
             </a>
+            </div>
           </Card>
         )
       })}
@@ -324,37 +459,28 @@ export function WorkoutPlayer() {
 
       {overloadSuggestions.length > 0 && (
         <Card tone="sun">
-          <Pill className="bg-ink-900/10">
-            <Sparkles size={13} aria-hidden="true" />
-            Progress
-          </Pill>
-          <p className="mt-2 font-body text-[15px] font-medium leading-snug">
-            Nice work — next time, try adding a rep or a bit more resistance on: {overloadSuggestions.join(', ')}.
+          <p className="flex items-start gap-2 font-body text-[15px] font-medium leading-snug">
+            <TrendingUp size={20} aria-hidden="true" className="mt-px shrink-0" />
+            <span>Nice work. Next time, try adding a rep or a bit more resistance on: {overloadSuggestions.join(', ')}.</span>
           </p>
         </Card>
       )}
 
       {repCeilingSuggestions.length > 0 && (
         <Card tone="sun">
-          <Pill className="bg-ink-900/10">
-            <TrendingUp size={13} aria-hidden="true" />
-            Progress
-          </Pill>
-          <p className="mt-2 font-body text-[15px] font-medium leading-snug">
-            You've maxed the rep range on {repCeilingSuggestions.join(', ')} — with fixed dumbbells, a
+          <p className="flex items-start gap-2 font-body text-[15px] font-medium leading-snug">
+            <TrendingUp size={20} aria-hidden="true" className="mt-px shrink-0" />
+            <span>You've maxed the rep range on {repCeilingSuggestions.join(', ')} — with fixed dumbbells, a
             higher rep count stops adding much. Try a slower 3-second lowering phase, a single-arm/single-leg
-            version, or a brief pause at the hardest point instead of just more reps.
+            version, or a brief pause at the hardest point instead of just more reps.</span>
           </p>
         </Card>
       )}
 
       {readyToLevelUp && nextPushupLevel(pushupLevel) && (
         <Card tone="mint">
-          <Pill className="bg-ink-900/10">
-            <TrendingUp size={13} aria-hidden="true" />
-            Push-up progress
-          </Pill>
-          <p className="mt-2 font-body text-[15px] font-medium leading-snug">
+          <p className="font-body text-[15px] font-medium leading-snug">
+            <strong className="font-bold">Push-up progress.</strong>{' '}
             Two solid sessions at {getExercise(pushupLevel).name.toLowerCase()} — ready to try{' '}
             {getExercise(nextPushupLevel(pushupLevel)!).name.toLowerCase()} next time?
           </p>
@@ -372,26 +498,54 @@ export function WorkoutPlayer() {
         </Card>
       )}
 
-      {/* Action bar sits above the bottom nav. The gradient gives the scrolling
-          content a soft edge instead of appearing to be sliced in half by an
-          opaque band. */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-[4.25rem] z-30">
-        <div className="h-6 bg-gradient-to-t from-cream to-transparent" />
-        <div className="pointer-events-auto space-y-1 bg-cream px-4 pb-4">
-          <Button variant="primary" className="w-full" onClick={() => complete('full')}>
-            {todaysLog ? 'Log full session again' : 'Complete workout'}
-          </Button>
-          {/* Low-friction escape hatch — deliberately quieter than the primary, but
-              never hidden: this is the anti-all-or-nothing feature. */}
-          <button
-            type="button"
-            onClick={() => complete('minimal')}
-            className="min-h-[44px] w-full text-label font-bold text-ink-500 underline underline-offset-4 transition-colors duration-200 active:text-ink-900"
-          >
-            Minimum Viable Day
-          </button>
+      {/* Sticky inside the scroll area, so it always sits right above the nav.
+          One row: the primary action, plus the low-effort escape hatch beside it
+          (never hidden — the anti-all-or-nothing feature). */}
+      <div className="pointer-events-none sticky bottom-0 z-10 -mx-4 -mb-6">
+        <div className="h-4 bg-gradient-to-t from-cream to-transparent" />
+        <div className="pointer-events-auto space-y-2 bg-cream px-4 pb-3">
+          {rest && <RestTimer endsAt={rest.endsAt} total={rest.total} onEnd={endRest} />}
+          <div className="flex gap-2">
+            <Button
+              variant="primary"
+              className="flex-1"
+              disabled={saving || todaysLog?.completed === 'full'}
+              onClick={() => complete('full')}
+            >
+              {saving
+                ? 'Saving…'
+                : todaysLog?.completed === 'full'
+                  ? 'Full session logged'
+                  : todaysLog
+                    ? 'Log as full session'
+                    : 'Complete workout'}
+            </Button>
+            {!todaysLog && (
+              <Button variant="secondary" disabled={saving} onClick={() => complete('minimal')} className="px-4">
+                Log mini day
+              </Button>
+            )}
+          </div>
         </div>
       </div>
+
+      {focusMode && !(todaysLog?.completed === 'full') && !celebration && (
+        <FocusSession
+          items={sessionItems}
+          setsDone={setsDone}
+          onSetsChange={(key, n) => setSetsDone((prev) => ({ ...prev, [key]: n }))}
+          restSeconds={modifier?.restSeconds ?? 60}
+          mini={focusMode === 'mini'}
+          onFinish={() => {
+            void complete(
+              focusMode === 'mini' ? 'minimal' : 'full',
+              sessionItems.reduce((sum, it) => sum + it.sets, 0)
+            ).then(closeFocus)
+          }}
+          onClose={closeFocus}
+        />
+      )}
+      {celebrationLayer}
     </div>
   )
 }

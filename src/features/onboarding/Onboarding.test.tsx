@@ -20,7 +20,9 @@ describe('Onboarding', () => {
     await userEvent.click(await screen.findByRole('button', { name: /continue/i }))
 
     expect(await screen.findByText(/realistic/i)).toBeInTheDocument()
-    expect(screen.getByText(/74/)).toBeInTheDocument()
+    // 80kg -> 65kg over the default 12 weeks; the safe cap is 0.8kg/week, so the
+    // checkpoint is 80 - 0.8 * 12 = 70.4kg.
+    expect(screen.getByText(/70\.4/)).toBeInTheDocument()
   })
 
   it('persists edited stats instead of only the hardcoded defaults', async () => {

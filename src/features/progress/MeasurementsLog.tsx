@@ -3,17 +3,27 @@ import { Ruler } from 'lucide-react'
 import { useMeasurements } from '../../hooks/useMeasurements'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
+import { formatDate, todayLocalDate } from '../../lib/localDate'
+import { useToast } from '../../components/Toast'
 
-function numberField(value: string): number {
-  const n = parseFloat(value)
-  return Number.isFinite(n) ? n : 0
+function numberField(value: string): number | undefined {
+  const n = parseFloat(value.replace(',', '.'))
+  return Number.isFinite(n) && n > 0 ? n : undefined
 }
+
+const SITES = [
+  ['waistCm', 'waist'],
+  ['hipsCm', 'hips'],
+  ['upperArmCm', 'arm'],
+  ['thighCm', 'thigh'],
+] as const
 
 const inputClass = 'w-full min-h-[48px] rounded-chip border-2 border-cream-edge bg-white px-4 py-3 text-[16px]'
 const labelClass = 'flex flex-col gap-1 text-label font-medium text-ink-500'
 
 export function MeasurementsLog() {
   const { measurements, logMeasurement } = useMeasurements()
+  const toast = useToast()
   const [waistCm, setWaistCm] = useState('')
   const [hipsCm, setHipsCm] = useState('')
   const [upperArmCm, setUpperArmCm] = useState('')
@@ -25,7 +35,7 @@ export function MeasurementsLog() {
     e.preventDefault()
     if (!hasAnyInput) return
     await logMeasurement({
-      date: new Date().toISOString().slice(0, 10),
+      date: todayLocalDate(),
       waistCm: numberField(waistCm),
       hipsCm: numberField(hipsCm),
       upperArmCm: numberField(upperArmCm),
@@ -35,6 +45,7 @@ export function MeasurementsLog() {
     setHipsCm('')
     setUpperArmCm('')
     setThighCm('')
+    toast({ message: 'Measurements saved' })
   }
 
   const sorted = [...measurements].sort((a, b) => (a.date < b.date ? 1 : -1))
@@ -51,6 +62,8 @@ export function MeasurementsLog() {
           Waist (cm)
           <input
             type="number"
+            inputMode="decimal"
+            step="0.1"
             aria-label="Waist (cm)"
             value={waistCm}
             onChange={(e) => setWaistCm(e.target.value)}
@@ -61,6 +74,8 @@ export function MeasurementsLog() {
           Hips (cm)
           <input
             type="number"
+            inputMode="decimal"
+            step="0.1"
             aria-label="Hips (cm)"
             value={hipsCm}
             onChange={(e) => setHipsCm(e.target.value)}
@@ -71,6 +86,8 @@ export function MeasurementsLog() {
           Upper arm (cm)
           <input
             type="number"
+            inputMode="decimal"
+            step="0.1"
             aria-label="Upper arm (cm)"
             value={upperArmCm}
             onChange={(e) => setUpperArmCm(e.target.value)}
@@ -81,6 +98,8 @@ export function MeasurementsLog() {
           Thigh (cm)
           <input
             type="number"
+            inputMode="decimal"
+            step="0.1"
             aria-label="Thigh (cm)"
             value={thighCm}
             onChange={(e) => setThighCm(e.target.value)}
@@ -94,26 +113,19 @@ export function MeasurementsLog() {
 
       {sorted.length > 0 && (
         <ul className="space-y-2">
-          {sorted.map((m) => (
+          {sorted.slice(0, 6).map((m) => (
             <li key={m.date} className="space-y-1.5 rounded-chip bg-cream-deep px-3 py-2.5">
-              <span className="block text-label font-bold">{m.date}</span>
+              <span className="block text-label font-bold">{formatDate(m.date)}</span>
               <span className="flex flex-wrap gap-1.5">
-                <span className="numerals rounded-full bg-white px-2 py-0.5 text-micro font-bold">
-                  waist {m.waistCm}cm
-                </span>
-                <span className="numerals rounded-full bg-white px-2 py-0.5 text-micro font-bold">
-                  hips {m.hipsCm}cm
-                </span>
-                <span className="numerals rounded-full bg-white px-2 py-0.5 text-micro font-bold">
-                  arm {m.upperArmCm}cm
-                </span>
-                <span className="numerals rounded-full bg-white px-2 py-0.5 text-micro font-bold">
-                  thigh {m.thighCm}cm
-                </span>
+                {SITES.filter(([key]) => m[key] != null).map(([key, label]) => (
+                  <span key={key} className="numerals rounded-full bg-white px-2 py-0.5 text-label font-bold">
+                    {label} {m[key]}cm
+                  </span>
+                ))}
               </span>
               {/* Kept for tests/screen readers: the original single-line summary text. */}
               <span className="sr-only">
-                {m.date}: waist {m.waistCm}cm / hips {m.hipsCm}cm / arm {m.upperArmCm}cm / thigh {m.thighCm}cm
+                {m.date}: {SITES.filter(([key]) => m[key] != null).map(([key, label]) => `${label} ${m[key]}cm`).join(' / ')}
               </span>
             </li>
           ))}

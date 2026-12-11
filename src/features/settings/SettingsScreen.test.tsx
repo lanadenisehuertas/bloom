@@ -4,6 +4,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import 'fake-indexeddb/auto'
 import { db } from '../../db'
 import { SettingsScreen } from './SettingsScreen'
+import { addDaysLocal, todayLocalDate } from '../../lib/localDate'
 
 describe('SettingsScreen', () => {
   beforeEach(async () => {
@@ -11,7 +12,7 @@ describe('SettingsScreen', () => {
     await db.open()
     await db.profile.put({
       id: 'default', heightCm: 175, weightKg: 80, age: 21, activityLevel: 'lightlyActive',
-      goalWeightKg: 74, goalDate: '2026-10-31', equipment: [], injuryNotes: '', createdAt: '2026-09-14',
+      goalWeightKg: 74, goalDate: addDaysLocal(todayLocalDate(), 120), equipment: [], injuryNotes: '', createdAt: '2026-09-14',
     })
   })
 
@@ -35,7 +36,8 @@ describe('SettingsScreen', () => {
     const goalDateInput = screen.getByLabelText(/goal date/i)
     await userEvent.clear(goalDateInput)
     // One week out: losing 20kg in a week is nowhere near a safe pace.
-    await userEvent.type(goalDateInput, '2026-09-21')
+    const oneWeekOut = addDaysLocal(todayLocalDate(), 7)
+    await userEvent.type(goalDateInput, oneWeekOut)
 
     await userEvent.click(screen.getByRole('button', { name: /save changes/i }))
 
@@ -48,22 +50,42 @@ describe('SettingsScreen', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /use this plan/i }))
 
+    // Accepting keeps 60kg as the goal at the safe date, and makes the checkpoint
+    // the target for the date she picked.
     const updated = await db.profile.get('default')
-    expect(updated?.goalWeightKg).not.toBe(60)
-    expect(updated?.goalDate).toBe('2026-09-21')
+    expect(updated?.goalWeightKg).toBe(60)
+    expect(updated?.checkpointDate).toBe(oneWeekOut)
+    expect(updated?.checkpointWeightKg).toBeGreaterThan(60)
+    expect((updated?.goalDate ?? '') > oneWeekOut).toBe(true)
   })
 
-  it('recalculates and displays the updated calorie/protein target', async () => {
+  it('shows the live calorie/protein target derived from the profile, with no manual recalculation', async () => {
     render(<SettingsScreen />)
-    await userEvent.click(screen.getByRole('button', { name: /recalculate goals/i }))
-
     // weightKg 80, heightCm 175, age 21, lightlyActive -> BMR 1627.75, TDEE 2278.85,
     // calorie target round(2278.85 - 350) = 1929, protein round(80 * 1.6) = 128.
-    expect(await screen.findByText(/1929/)).toBeInTheDocument()
+    expect(await screen.findByText('1929')).toBeInTheDocument()
+    expect(screen.getByText('128g')).toBeInTheDocument()
+  })
 
-    const settingsRecord = await db.settings.get('default')
-    expect(settingsRecord?.currentCalorieTarget).toBe(1929)
-    expect(settingsRecord?.currentProteinTarget).toBe(128)
-    expect(settingsRecord?.lastRecalcDate).toBe(new Date().toISOString().slice(0, 10))
+  it('follows the 7-day average weight once weigh-ins exist', async () => {
+    await db.dailyLogs.bulkPut([
+      { date: '2026-09-08', weightKg: 70, waterCount: 0, mealsLogged: [] },
+      { date: '2026-09-09', weightKg: 70, waterCount: 0, mealsLogged: [] },
+    ])
+    render(<SettingsScreen />)
+    // 70kg: BMR 1527.75, TDEE 2138.85 -> 1789 kcal, protein 112g.
+    expect(await screen.findByText('1789')).toBeInTheDocument()
+    expect(screen.getByText(/based on your 7-day average of 70\.0 kg/i)).toBeInTheDocument()
+  })
+
+  it('blocks saving a profile with an impossible value and says how to fix it', async () => {
+    render(<SettingsScreen />)
+    await userEvent.click(await screen.findByRole('button', { name: /edit profile/i }))
+    const height = screen.getByLabelText(/height/i)
+    await userEvent.clear(height)
+    await userEvent.type(height, '17')
+    await userEvent.click(screen.getByRole('button', { name: /save changes/i }))
+    expect(await screen.findByText(/between 120 and 220/i)).toBeInTheDocument()
+    expect((await db.profile.get('default'))?.heightCm).toBe(175)
   })
 })

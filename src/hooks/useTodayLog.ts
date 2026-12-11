@@ -1,13 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db'
 import { DailyLog } from '../db/schema'
-
-function todayIso() {
-  return new Date().toISOString().slice(0, 10)
-}
+import { todayLocalDate } from '../lib/localDate'
 
 export function useTodayLog() {
-  const date = todayIso()
+  const date = todayLocalDate()
   const log = useLiveQuery(() => db.dailyLogs.get(date), [date])
 
   async function updateToday(patch: Partial<DailyLog>) {

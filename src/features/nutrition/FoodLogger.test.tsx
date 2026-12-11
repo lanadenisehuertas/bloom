@@ -87,4 +87,12 @@ describe('FoodLogger (via NutritionScreen)', () => {
 
     expect(screen.queryByText("Today’s log")).not.toBeInTheDocument()
   })
+
+  it('refuses an impossible quick-add (an extra digit) and says how to fix it', async () => {
+    render(<NutritionScreen />)
+    await userEvent.click(screen.getByRole('button', { name: /quick add calories/i }))
+    await userEvent.type(screen.getByLabelText(/calories \(kcal\)/i), '5588')
+    expect(screen.getByRole('alert')).toHaveTextContent(/between 1 and 3000/i)
+    expect(screen.getByRole('button', { name: /log it/i })).toBeDisabled()
+  })
 })

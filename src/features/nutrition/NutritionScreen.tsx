@@ -1,15 +1,12 @@
 import { useState } from 'react'
-import { ArrowLeft, Check, Flame } from 'lucide-react'
+import { ArrowLeft, Check, ShoppingBasket } from 'lucide-react'
 import { Card } from '../../components/Card'
 import { TONE_MUTED } from '../../components/tones'
 import { Button } from '../../components/Button'
-import { Pill } from '../../components/Pill'
 import { ProgressRing } from '../../components/ProgressRing'
 import { RECIPES, Recipe } from '../../data/recipes'
-import { useProfile } from '../../hooks/useProfile'
-import { useSettings } from '../../hooks/useSettings'
+import { useTargets } from '../../hooks/useTargets'
 import { useFoodLog } from '../../hooks/useFoodLog'
-import { calcBMR, calcTDEE, calcDailyTargets } from '../../domain/nutrition'
 import { computeCalorieProgress } from '../../domain/calories'
 import { GroceryList } from './GroceryList'
 import { FoodLogger } from './FoodLogger'
@@ -33,15 +30,10 @@ function groupBySlot(recipes: Recipe[]) {
 }
 
 export function NutritionScreen() {
-  const { profile } = useProfile()
-  const { settings } = useSettings()
+  const targets = useTargets()
   const { totals } = useFoodLog()
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [showGroceryList, setShowGroceryList] = useState(false)
-
-  const targets = profile
-    ? calcDailyTargets(calcTDEE(calcBMR(profile.weightKg, profile.heightCm, profile.age), profile.activityLevel), profile.weightKg)
-    : { calorieTarget: settings.currentCalorieTarget, proteinTarget: settings.currentProteinTarget }
 
   const progress = computeCalorieProgress(totals.kcal, targets.calorieTarget)
   const proteinFraction =
@@ -74,7 +66,7 @@ export function NutritionScreen() {
   }
 
   return (
-    <div className="space-y-4 pb-40">
+    <div className="space-y-4">
       <header className="px-1">
         <p className="text-label font-medium text-ink-500">Today</p>
         <h1 className="font-display text-3xl font-extrabold leading-tight">Food</h1>
@@ -83,11 +75,7 @@ export function NutritionScreen() {
       {/* Hero: the number she's actually steering by, tracked against what's
           actually been logged today (not just the static target). */}
       <Card tone="rose" data-testid="daily-target">
-        <Pill className="bg-white/20 text-white">
-          <Flame size={13} aria-hidden="true" />
-          Daily target
-        </Pill>
-        <div className="mt-3 flex items-center gap-4">
+        <div className="flex items-center gap-4">
           <ProgressRing
             value={progress.fractionOfTarget}
             label={progress.isOverTarget ? 'over target' : 'of target'}
@@ -102,7 +90,7 @@ export function NutritionScreen() {
             </div>
             <p className={`mt-1 text-label font-medium ${TONE_MUTED.rose}`}>
               {progress.isOverTarget
-                ? `kcal above your ${targets.calorieTarget} target today — totally fine`
+                ? `kcal over your ${targets.calorieTarget} target today. One day doesn't change the trend.`
                 : `kcal remaining of ${targets.calorieTarget} today`}
             </p>
             <div className="mt-3">
@@ -125,10 +113,17 @@ export function NutritionScreen() {
 
       <FoodLogger />
 
+      <header className="px-1 pt-2">
+        <h2 className="font-display text-2xl font-extrabold leading-tight">Meal ideas</h2>
+        <p className="mt-1 text-label font-medium text-ink-500">
+          Budget-friendly recipes. Tap the ones you&rsquo;ll cook this week to build a grocery list.
+        </p>
+      </header>
+
       {groupBySlot(RECIPES).map(({ slot, recipes }) => (
         <section key={slot} className="space-y-3">
           <div className="flex items-baseline gap-2 px-1">
-            <h2 className="font-display text-lg font-bold">{SLOT_LABELS[slot]}</h2>
+            <h3 className="font-display text-lg font-bold">{SLOT_LABELS[slot]}</h3>
             <span className="numerals text-label font-medium text-ink-500">
               {recipes.length} option{recipes.length === 1 ? '' : 's'}
             </span>
@@ -168,11 +163,18 @@ export function NutritionScreen() {
         </section>
       ))}
 
-      <div className="fixed inset-x-0 bottom-16 z-10 flex justify-center bg-cream px-4 pb-3 pt-3">
-        <Button onClick={() => setShowGroceryList(true)}>
-          Grocery list ({selectedRecipes.length})
-        </Button>
-      </div>
+      {/* Sticky inside the scroll area (not viewport-fixed), so it always sits
+          right above the nav whatever the nav's safe-area height is. */}
+      {/* Appears once there is something to build: a disabled grey slab read as
+          broken. The intro above already says to tap meals to build one. */}
+      {selectedRecipes.length > 0 && (
+        <div className="sheet-in sticky bottom-0 -mx-4 -mb-6 bg-cream px-4 pb-4 pt-3">
+          <Button className="w-full gap-2" onClick={() => setShowGroceryList(true)}>
+            <ShoppingBasket size={18} aria-hidden="true" />
+            {`Grocery list for ${selectedRecipes.length} meal${selectedRecipes.length === 1 ? '' : 's'}`}
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

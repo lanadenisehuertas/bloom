@@ -23,11 +23,11 @@ import { useMotivationState } from '../dashboard/useMotivationState'
 import { useWellbeingState } from '../../hooks/useWellbeingState'
 import { applyCyclePhaseModifier, resolveExerciseId } from '../../domain/workoutProgram'
 import { buildWeekDays, startOfWeek, addWeeks, WeekDayInfo } from '../../domain/week'
-import { todayLocalDate } from '../../lib/localDate'
-import { CyclePhase } from '../../domain/cycle'
+import { formatDate, todayLocalDate } from '../../lib/localDate'
+import { useTargets } from '../../hooks/useTargets'
+import { CyclePhase, cycleDayOn } from '../../domain/cycle'
 import { getExercise } from '../../data/exercises'
 
-const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 const PHASE_LABEL: Record<CyclePhase, string> = {
   menstrual: 'Period (projected)',
@@ -47,10 +47,17 @@ function formatWeekRange(weekStart: string): string {
 function guidanceLine(
   day: WeekDayInfo,
   jointPainFlagged: boolean,
-  lowEnergyFlagged: boolean
+  lowEnergyFlagged: boolean,
+  cycle?: { lastPeriodStartDate: string; cycleLength: number }
 ): string | null {
   const modifier = day.projectedPhase
-    ? applyCyclePhaseModifier(day.scheduledDay, day.projectedPhase)
+    ? applyCyclePhaseModifier(
+        day.scheduledDay,
+        day.projectedPhase,
+        cycle
+          ? { cycleDay: cycleDayOn(cycle.lastPeriodStartDate, day.date, cycle.cycleLength), cycleLength: cycle.cycleLength }
+          : undefined
+      )
     : null
 
   const lines: string[] = []
@@ -71,7 +78,8 @@ function guidanceLine(
 export function WeekView() {
   const { profile } = useProfile()
   const { settings } = useSettings()
-  const { cycleLog } = useCycle()
+  const targets = useTargets()
+  const { cycleLog, periodDays } = useCycle()
   const { logs } = useWorkoutLog()
   const { streak, downshiftRecommended } = useMotivationState()
   const { jointPainFlagged, lowEnergyFlagged } = useWellbeingState()
@@ -95,11 +103,12 @@ export function WeekView() {
         weekStart,
         today,
         lastPeriodStartDate,
+        periodDays,
         avgCycleLength: cycleLog?.avgCycleLength,
         avgPeriodLength: cycleLog?.avgPeriodLength,
         workoutLogsByDate,
       }),
-    [weekStart, today, lastPeriodStartDate, cycleLog?.avgCycleLength, cycleLog?.avgPeriodLength, workoutLogsByDate]
+    [weekStart, today, lastPeriodStartDate, periodDays, cycleLog?.avgCycleLength, cycleLog?.avgPeriodLength, workoutLogsByDate]
   )
 
   const isCurrentWeek = weekStart === startOfWeek(today)
@@ -127,17 +136,16 @@ export function WeekView() {
 
       {downshiftRecommended && (
         <Card tone="coral">
-          <Pill className="bg-ink-900/10">Rebuilding momentum</Pill>
-          <p className="mt-2 font-body text-[15px] font-medium leading-snug">
-            This week is scaled back — no penalty for a rough week. Start with whatever feels doable.
+          <p className="font-body text-[15px] font-medium leading-snug">
+            <strong className="font-bold">Rebuilding momentum.</strong> This week is scaled back — no penalty for a rough week. Start with whatever feels doable.
           </p>
         </Card>
       )}
 
       {/* This-week summary: streak + current adaptive nutrition targets. */}
       <Card tone="forest">
-        <Pill className="bg-white/20 text-white">Where your plan stands this week</Pill>
-        <div className="mt-3 flex flex-wrap items-center gap-4">
+        <h2 className="font-display text-lg font-bold">Where your plan stands</h2>
+        <div className="mt-2 flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-2">
             <Flame size={20} aria-hidden="true" />
             <span className="numerals font-display text-xl font-extrabold">{streak}</span>
@@ -146,15 +154,15 @@ export function WeekView() {
           <div className="flex items-center gap-2">
             <Utensils size={20} aria-hidden="true" />
             <span className="numerals font-display text-xl font-extrabold">
-              {settings.currentCalorieTarget}
+              {targets.calorieTarget}
             </span>
             <span className={`text-label font-medium ${TONE_MUTED.forest}`}>
-              kcal / {settings.currentProteinTarget}g protein
+              kcal / {targets.proteinTarget}g protein
             </span>
           </div>
         </div>
         <p className={`mt-2 text-label ${TONE_MUTED.forest}`}>
-          These targets update whenever goals are recalculated in Settings.
+          Targets follow your 7-day average weight, so they adjust as you weigh in.
         </p>
       </Card>
 
@@ -162,15 +170,12 @@ export function WeekView() {
           above: the destination doesn't move week to week, only the execution does. */}
       {profile && (
         <Card tone="ink">
-          <Pill className="bg-white/15 text-white">
-            <Anchor size={13} aria-hidden="true" />
-            Still the goal
-          </Pill>
-          <p className="mt-2 font-display text-xl font-extrabold leading-snug">
-            Still aiming for {checkpointWeightKg}kg by {checkpointDate}
+          <p className="flex items-start gap-2 font-display text-xl font-extrabold leading-snug">
+            <Anchor size={20} aria-hidden="true" className="mt-1 shrink-0" />
+            <span>Still aiming for {checkpointWeightKg} kg by {checkpointDate ? formatDate(checkpointDate) : ''}</span>
           </p>
           <p className={`mt-1 text-label ${TONE_MUTED.ink}`}>
-            This only changes if the profile is edited in Settings — the plan flexes week to
+            This only changes if you edit your profile on the You tab — the plan flexes week to
             week, but the destination stays put.
           </p>
         </Card>
@@ -199,14 +204,19 @@ export function WeekView() {
 
       <div className="space-y-3">
         {days.map((day) => {
-          const guidance = guidanceLine(day, jointPainFlagged, lowEnergyFlagged)
+          const guidance = guidanceLine(
+            day,
+            jointPainFlagged,
+            lowEnergyFlagged,
+            lastPeriodStartDate ? { lastPeriodStartDate, cycleLength: cycleLog?.avgCycleLength ?? 28 } : undefined
+          )
           const tone = day.isToday ? 'sun' : 'white'
           const content = (
             <Card tone={tone}>
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className={`text-label font-medium ${TONE_MUTED[tone]}`}>
-                    {WEEKDAY_SHORT[day.dayOfWeek]} · {day.date.slice(5)}
+                    {formatDate(day.date, { weekday: true })}
                     {day.isToday ? ' · Today' : ''}
                   </p>
                   <h3 className="mt-1 font-display text-lg font-bold leading-snug">
@@ -258,7 +268,7 @@ export function WeekView() {
               key={day.date}
               type="button"
               onClick={() => setPreviewDay(day)}
-              aria-label={`Preview ${day.scheduledDay.title}, ${WEEKDAY_SHORT[day.dayOfWeek]} ${day.date.slice(5)}`}
+              aria-label={`Preview ${day.scheduledDay.title}, ${formatDate(day.date, { weekday: true })}`}
               className="block w-full text-left"
             >
               {content}
@@ -275,7 +285,7 @@ export function WeekView() {
         {previewDay && (
           <div className="space-y-3">
             <p className="text-label text-ink-500">
-              {WEEKDAY_SHORT[previewDay.dayOfWeek]} · {previewDay.date.slice(5)} ·{' '}
+              {formatDate(previewDay.date, { weekday: true })} ·{' '}
               {previewDay.scheduledDay.durationMinutes === '-'
                 ? 'Recovery & reflection'
                 : `${previewDay.scheduledDay.durationMinutes} min`}

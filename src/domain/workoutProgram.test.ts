@@ -44,3 +44,10 @@ describe('suggestProgressiveOverload', () => {
     expect(suggestProgressiveOverload([{ hitTopOfRange: true }, { hitTopOfRange: false }])).toBe(false)
   })
 })
+
+describe('applyCyclePhaseModifier with cycle context', () => {
+  it('trims reps only in the pre-period (late luteal) week', () => {
+    expect(applyCyclePhaseModifier(WORKOUT_DAYS.A, 'luteal', { cycleDay: 18, cycleLength: 28 }).repReductionPct).toBe(0)
+    expect(applyCyclePhaseModifier(WORKOUT_DAYS.A, 'luteal', { cycleDay: 25, cycleLength: 28 }).repReductionPct).toBe(15)
+  })
+})

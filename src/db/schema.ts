@@ -65,10 +65,12 @@ export interface WorkoutLog {
 
 export interface MeasurementLog {
   date: string
-  waistCm: number
-  hipsCm: number
-  upperArmCm: number
-  thighCm: number
+  /** Each site is optional: a blank field means "not measured this time",
+   *  never 0 (a 0 would drag the trend chart to the floor). */
+  waistCm?: number
+  hipsCm?: number
+  upperArmCm?: number
+  thighCm?: number
 }
 
 export interface PhotoLog {

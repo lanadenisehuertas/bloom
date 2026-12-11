@@ -1,4 +1,4 @@
-import { CyclePhase, projectCyclePhase, DEFAULT_PERIOD_LENGTH } from './cycle'
+import { CyclePhase, projectCyclePhase, phaseOnDate, DEFAULT_PERIOD_LENGTH } from './cycle'
 import { getScheduledDay, WorkoutDay } from '../data/workoutProgram'
 import { toLocalDateString } from '../lib/localDate'
 
@@ -46,11 +46,14 @@ export function buildWeekDays(params: {
   weekStart: string
   today: string
   lastPeriodStartDate?: string
+  /** All logged bleed days. When given, phases follow the Cycle tab's model
+   *  exactly (logged days, real past cycles, late-period sliding). */
+  periodDays?: string[]
   avgCycleLength?: number
   avgPeriodLength?: number
   workoutLogsByDate: Map<string, 'full' | 'minimal' | 'skipped'>
 }): WeekDayInfo[] {
-  const { weekStart, today, lastPeriodStartDate, avgCycleLength, avgPeriodLength, workoutLogsByDate } = params
+  const { weekStart, today, lastPeriodStartDate, avgCycleLength, avgPeriodLength, workoutLogsByDate, periodDays } = params
   const days: WeekDayInfo[] = []
   const start = new Date(`${weekStart}T00:00:00`)
 
@@ -61,7 +64,9 @@ export function buildWeekDays(params: {
     const dayOfWeek = d.getDay()
 
     const projectedPhase =
-      lastPeriodStartDate != null
+      periodDays && periodDays.length > 0
+        ? phaseOnDate(date, periodDays, avgCycleLength ?? 28, avgPeriodLength ?? DEFAULT_PERIOD_LENGTH, today)?.phase ?? null
+        : lastPeriodStartDate != null
         ? projectCyclePhase(lastPeriodStartDate, date, avgCycleLength ?? 28, avgPeriodLength ?? DEFAULT_PERIOD_LENGTH)
         : null
 

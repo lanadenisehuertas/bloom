@@ -5,6 +5,7 @@ import 'fake-indexeddb/auto'
 import { MemoryRouter } from 'react-router-dom'
 import { db } from '../../db'
 import { Dashboard } from './Dashboard'
+import { todayLocalDate } from '../../lib/localDate'
 
 describe('Dashboard', () => {
   beforeEach(async () => {
@@ -22,13 +23,24 @@ describe('Dashboard', () => {
     vi.useRealTimers()
   })
 
-  it("shows today's scheduled workout title and the streak count", async () => {
+  it('hides the streak until there is one, then shows the count', async () => {
+    const { unmount } = render(
+      <MemoryRouter>
+        <Dashboard />
+      </MemoryRouter>
+    )
+    await screen.findByRole('heading', { level: 1, name: /today/i })
+    expect(screen.queryByText(/streak/i)).not.toBeInTheDocument()
+    unmount()
+
+    const today = todayLocalDate()
+    await db.workoutLogs.add({ date: today, workoutDayId: 'A', exercises: [], completed: 'full' })
     render(
       <MemoryRouter>
         <Dashboard />
       </MemoryRouter>
     )
-    expect(await screen.findByText(/streak/i)).toBeInTheDocument()
+    expect(await screen.findByText(/1-day streak/i)).toBeInTheDocument()
   })
 
   it("shows the profile's own motivation reason instead of a generic slogan when one is set", async () => {
@@ -75,7 +87,7 @@ describe('Dashboard', () => {
         <Dashboard />
       </MemoryRouter>
     )
-    expect(await screen.findByRole('button', { name: /start workout/i })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /start workout/i })).toBeInTheDocument()
 
     await db.workoutLogs.add({
       date: '2026-09-14',
@@ -85,7 +97,7 @@ describe('Dashboard', () => {
     })
 
     expect(await screen.findByText(/done for today/i)).toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: /view workout/i })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^start workout$/i })).not.toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /view workout/i })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /^start workout$/i })).not.toBeInTheDocument()
   })
 })

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { Posy } from '../../components/Posy'
 import { ArrowLeft, ArrowUpRight, Check, Pause, Play, Plus, SkipForward, X } from 'lucide-react'
 
 export interface FocusItem {
@@ -209,7 +210,9 @@ export function FocusSession({
 
       {rest ? (
         // Rest: the whole screen is the clock. Next move previewed so she's ready.
-        <div key="rest" className="fade-in flex flex-1 flex-col items-center justify-center gap-6 px-6 text-center">
+        <div key="rest" className="fade-in flex flex-1 flex-col items-center justify-center gap-5 px-6 text-center">
+          {/* Mounted fresh each rest, so she celebrates the set just finished. */}
+          <Posy mood="ready" size={112} greet="jump" />
           <div className="relative text-forest">
             <Ring fraction={restLeft / rest.total} size={240} stroke={14} />
             <div className="absolute inset-0 flex flex-col items-center justify-center text-ink-900">
@@ -265,9 +268,12 @@ export function FocusSession({
             </div>
           </div>
 
-          <p className="mt-4 text-[15px] font-bold text-forest">
-            {cheer(doneSets, totalSets, done + 1 >= item.sets, movesLeft)}
-          </p>
+          <div className="mt-4 flex items-center gap-2">
+            <Posy mood="strong" size={64} className="-ml-1 shrink-0" />
+            <p className="text-[15px] font-bold text-forest">
+              {cheer(doneSets, totalSets, done + 1 >= item.sets, movesLeft)}
+            </p>
+          </div>
 
           {item.cues.length > 0 && (
             <ul className="mt-5 space-y-2 rounded-chip bg-white p-4 text-[15px] leading-snug">

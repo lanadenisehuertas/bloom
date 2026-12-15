@@ -1,9 +1,9 @@
 import type { CyclePhase } from './cycle'
 
-/** How Bud holds himself while nothing is happening. Driven by the user's real day, never random. */
+/** How Posy holds herself while nothing is happening. Driven by the user's real day, never random. */
 export type MascotMood = 'ready' | 'strong' | 'cozy' | 'calm' | 'sleepy' | 'proud'
 
-/** One-shot movements. Each plays once, then Bud settles back into his mood. */
+/** One-shot movements. Each plays once, then Posy settles back into her mood. */
 export type MascotReaction = 'wave' | 'jump' | 'sip' | 'giggle' | 'nod'
 
 export interface MascotContext {
@@ -17,7 +17,7 @@ export interface MascotContext {
 /**
  * First match wins: what she did today outranks the calendar, and the calendar
  * outranks the clock. There is no sad or disappointed mood on purpose: missing a
- * day must never be something Bud punishes.
+ * day must never be something Posy punishes.
  */
 export function mascotMood({ completedToday, isRestDay, phase, hour }: MascotContext): MascotMood {
   if (completedToday) return 'proud'

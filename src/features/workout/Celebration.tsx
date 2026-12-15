@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Flame } from 'lucide-react'
 import { useCountUp } from '../../hooks/useCountUp'
+import { Posy } from '../../components/Posy'
 
 const PETAL_COLOURS = ['#FF7BA9', '#FFC53D', '#86DCB6', '#7CC6FF', '#A292FF', '#FF7F4D']
 
@@ -16,8 +17,8 @@ const PETALS = Array.from({ length: 18 }, (_, i) => ({
 }))
 
 /**
- * The payoff. Shown once, right after a session is logged: petals fall, the
- * flower opens, the streak counts up. Doing the workout should feel like
+ * The payoff. Shown once, right after a session is logged: petals fall, Posy
+ * jumps, the streak counts up. Doing the workout should feel like
  * something happened.
  */
 export function Celebration({
@@ -68,21 +69,7 @@ export function Celebration({
       </div>
 
       <div className="stagger relative flex flex-col items-center">
-        <svg viewBox="0 0 100 100" width="140" height="140" aria-hidden="true">
-          {['#FF7BA9', '#FFC53D', '#86DCB6', '#7CC6FF', '#A292FF'].map((fill, i) => (
-            <ellipse
-              key={fill}
-              className="petal"
-              cx="50"
-              cy="27"
-              rx="13"
-              ry="22"
-              fill={fill}
-              style={{ ['--r' as string]: `${i * 72}deg`, animationDelay: `${300 + i * 80}ms` }}
-            />
-          ))}
-          <circle className="bud" cx="50" cy="50" r="11" fill="#FFF6EC" style={{ animationDelay: '760ms' }} />
-        </svg>
+        <Posy mood="proud" size={176} greet="jump" />
         <h2 className="mt-4 font-display text-[40px] font-extrabold leading-none tracking-tight">
           {minimal ? 'You showed up.' : 'Session done.'}
         </h2>

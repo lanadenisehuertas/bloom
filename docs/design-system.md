@@ -78,13 +78,13 @@ One easing family (`--ease-out`, `--ease-spring` in `index.css`), three layers o
 **Takeovers** are full-screen modes: they grow in (`.takeover-in`) and leave faster (`.takeover-out`). There are three:
 
 - **WelcomeSplash:** once a day, before she has trained.
-  - The forest block opens out of a circle (`.iris-open`), the flower blooms, then lines rise in order (`.stagger`).
+  - The forest block opens out of a circle (`.iris-open`), Posy waves, then lines rise in order (`.stagger`).
   - It shows today's plan, her own reason in quotes, her streak, and buttons for "Let's go", "Just 10 minutes" and "Not now".
 - **FocusSession:** the guided workout.
   - One move at a time. Moves slide in the direction of travel (`.slide-in-next` / `.slide-in-prev`).
   - A big sun "Set N done" button. Between sets, the rest ring fills the screen, with +15s and skip.
   - Timed moves get a start/pause clock that ticks the set off when it ends.
-- **Celebration:** after logging. Petals fall once (`.petal-fall`), the flower opens, the streak counts up (`useCountUp`).
+- **Celebration:** after logging. Petals fall once (`.petal-fall`), Posy jumps, the streak counts up (`useCountUp`).
 
 `.nudge` makes the single start button breathe 3 times, then stop. It's an invitation, not a nag.
 All sheets and takeovers portal to `<body>`. Block entrances use fill-mode `backwards`, so no transform stays behind to trap a fixed child.
@@ -121,3 +121,16 @@ Everything has a finished still state, and `prefers-reduced-motion` collapses it
 - Focus ring is global (`:focus-visible` in index.css) — never remove it.
 - `prefers-reduced-motion` is handled globally; micro-transitions 200ms, see Motion.
 - No emoji as icons — lucide-react only.
+
+## Posy, the mascot
+
+A five-petal flower with a round face and a tiny mint body. Soft gradients are allowed on
+Posy only; every other surface stays flat.
+
+- **Use `<Posy mood size greet tappable />`**, not `Mascot` directly. `Mascot` is the drawing; `Posy` adds reactions.
+- **Mood comes from `mascotMood()`** (`src/domain/mascot.ts`): logged session first, then rest day, phase and time of day. Never set a mood at random.
+- **Reactions play once** and return to the mood: wave (hello), jump (finished set or session), sip (water), giggle (tap), nod (saved). Trigger them with `posyReact()` right after the user's action.
+- **She is never sad, hurt or disappointed.** A missed day changes nothing about her.
+- One large Posy per screen. She needs at least 36px; below 64px only the face reads, so don't rely on her pose.
+- Keep her simple: no clothes, props (except the cup while sipping) or extra features.
+- Reduced motion shows a complete still pose for every mood.

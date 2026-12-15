@@ -269,8 +269,8 @@ export function FocusSession({
           </div>
 
           <div className="mt-4 flex items-center gap-2">
-            <Posy mood="strong" size={64} className="-ml-1 shrink-0" />
-            <p className="text-[15px] font-bold text-forest">
+            <Posy mood="strong" size={104} className="-ml-2 shrink-0" />
+            <p className="text-[17px] font-bold leading-snug text-forest">
               {cheer(doneSets, totalSets, done + 1 >= item.sets, movesLeft)}
             </p>
           </div>

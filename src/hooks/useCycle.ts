@@ -3,10 +3,15 @@ import { db } from '../db'
 import { CycleLog } from '../db/schema'
 import {
   currentCycleDay,
+  cycleDayOn,
+  forecastNextPeriod,
   detectPhase,
   learnAvgCycleLength,
   learnAvgPeriodLength,
   derivePeriodStartDates,
+  endPeriodOn,
+  removePeriod,
+  startPeriod,
   CyclePhase,
   DEFAULT_PERIOD_LENGTH,
 } from '../domain/cycle'
@@ -50,6 +55,28 @@ export function useCycle() {
     await db.cycleLog.put(recompute(base, [...new Set(next)].sort(), todayLocalDate()))
   }
 
+  /** She marks the day her period started; her usual length is filled in. */
+  async function startPeriodOn(date: string) {
+    await setPeriodDays(startPeriod(periodDays, date, avgPeriodLengthNow()))
+  }
+
+  /** Adds one day to the end (or start) of the neighbouring period. */
+  async function addPeriodDay(date: string) {
+    await setPeriodDays([...periodDays, date])
+  }
+
+  async function endPeriodOnDate(date: string) {
+    await setPeriodDays(endPeriodOn(periodDays, date))
+  }
+
+  async function removePeriodContaining(date: string) {
+    await setPeriodDays(removePeriod(periodDays, date))
+  }
+
+  function avgPeriodLengthNow() {
+    return cycleLog?.avgPeriodLength ?? DEFAULT_PERIOD_LENGTH
+  }
+
   /** Marks or unmarks a single day as a bleed day. */
   async function togglePeriodDay(date: string) {
     const next = periodDays.includes(date)
@@ -86,7 +113,15 @@ export function useCycle() {
   const avgCycleLength = cycleLog?.avgCycleLength ?? 28
   const avgPeriodLength = cycleLog?.avgPeriodLength ?? DEFAULT_PERIOD_LENGTH
 
-  const cycleDay = lastPeriodStart ? currentCycleDay(lastPeriodStart, today) : undefined
+  const rawCycleDay = lastPeriodStart ? currentCycleDay(lastPeriodStart, today) : undefined
+  // Two weeks past the expected period with nothing logged almost always means she
+  // stopped logging, not a 45-day luteal phase. Rather than pin her plan to "luteal"
+  // indefinitely, fall back to projecting forward from her average (and say so).
+  const isEstimated = rawCycleDay != null && rawCycleDay > Math.round(avgCycleLength) + 14
+  const cycleDay =
+    rawCycleDay != null && isEstimated && lastPeriodStart
+      ? cycleDayOn(lastPeriodStart, today, avgCycleLength)
+      : rawCycleDay
   const detectedPhase = cycleDay
     ? detectPhase(cycleDay, avgCycleLength, avgPeriodLength)
     : undefined
@@ -97,9 +132,17 @@ export function useCycle() {
     cycleLog?.phaseOverride?.date === today ? cycleLog.phaseOverride.phase : undefined
   const phase = override ?? detectedPhase
 
+  const forecast = lastPeriodStart ? forecastNextPeriod(lastPeriodStart, today, avgCycleLength) : undefined
+  /** What the workout modifiers need to tell early from late luteal. */
+  const cycleContext = cycleDay ? { cycleDay, cycleLength: avgCycleLength } : undefined
+
   return {
     cycleLog,
     cycleDay,
+    /** True when the phase is projected because logging stopped, not measured. */
+    isEstimated,
+    forecast,
+    cycleContext,
     phase,
     detectedPhase,
     isPhaseOverridden: override != null,
@@ -109,6 +152,12 @@ export function useCycle() {
     symptomsByDate: cycleLog?.symptomsByDate ?? {},
     logPeriodStart,
     togglePeriodDay,
+    startPeriodOn,
+    /** Puts back an earlier set of period days (undo). */
+    restorePeriodDays: setPeriodDays,
+    addPeriodDay,
+    endPeriodOnDate,
+    removePeriodContaining,
     setSymptoms,
     setPhaseOverride,
   }

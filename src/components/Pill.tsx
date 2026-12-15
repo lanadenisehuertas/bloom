@@ -1,6 +1,7 @@
 import { ReactNode } from 'react'
 
-/** Small label chip — used for eyebrow labels sitting on top of colour blocks. */
+/** Small status chip ("Done for today", "3-day streak"). Status only, never an
+ *  eyebrow above a heading. Sentence case: all-caps chips shouted. */
 export function Pill({
   children,
   className = '',
@@ -10,7 +11,7 @@ export function Pill({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-micro font-bold uppercase ${className}`}
+      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-label font-bold ${className}`}
     >
       {children}
     </span>

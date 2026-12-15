@@ -3,6 +3,13 @@ import {
   detectPhase,
   currentCycleDay,
   learnAvgCycleLength,
+  forecastNextPeriod,
+  startPeriod,
+  adjacentRun,
+  endPeriodOn,
+  removePeriod,
+  phaseOnDate,
+  isLateLuteal,
   learnAvgPeriodLength,
   projectCyclePhase,
   groupPeriodRuns,
@@ -141,5 +148,79 @@ describe('detectPhase with a learned period length', () => {
 
   it('ends the menstrual phase early for a shorter real period', () => {
     expect(detectPhase(4, 28, 3)).toBe('follicular')
+  })
+})
+
+describe('cycle-sync correctness', () => {
+  it('still detects ovulation when the learned cycle length is fractional', () => {
+    // 28.5-day average: ovulation rounds to day 15 instead of an unreachable 14.5.
+    expect(detectPhase(15, 28.5)).toBe('ovulation')
+  })
+
+  it('ignores a gap caused by a forgotten period instead of doubling the cycle length', () => {
+    // 28, then a 56-day gap (one period never logged), then 28 again.
+    expect(learnAvgCycleLength(['2026-01-01', '2026-01-29', '2026-03-26', '2026-04-23'])).toBe(28)
+  })
+
+  it('forecasts the next period from the last start and flags it late after 3 days', () => {
+    const onTime = forecastNextPeriod('2026-09-01', '2026-09-20', 28)
+    expect(onTime.nextPeriodDate).toBe('2026-09-29')
+    expect(onTime.daysUntilNextPeriod).toBe(9)
+    expect(onTime.isLate).toBe(false)
+    expect(forecastNextPeriod('2026-09-01', '2026-10-03', 28).isLate).toBe(true)
+  })
+
+  it('splits luteal into early and late (pre-period) weeks', () => {
+    expect(isLateLuteal(18, 28)).toBe(false)
+    expect(isLateLuteal(23, 28)).toBe(true)
+  })
+})
+
+describe('period-tracker style logging', () => {
+  it('fills her usual length from the start day, and stops at an existing period', () => {
+    expect(startPeriod([], '2026-09-10', 5)).toEqual(['2026-09-10', '2026-09-11', '2026-09-12', '2026-09-13', '2026-09-14'])
+    expect(startPeriod(['2026-09-12'], '2026-09-10', 5)).toEqual(['2026-09-10', '2026-09-11', '2026-09-12'])
+  })
+
+  it('treats the day after a period as "it ran longer", not a new period', () => {
+    const days = startPeriod([], '2026-09-10', 5)
+    expect(adjacentRun(days, '2026-09-15')).toBe('after')
+    expect(adjacentRun(days, '2026-09-09')).toBe('before')
+    expect(adjacentRun(days, '2026-09-20')).toBeNull()
+  })
+
+  it('ends a period early and removes a mis-logged one', () => {
+    const days = startPeriod([], '2026-09-10', 5)
+    expect(endPeriodOn(days, '2026-09-12')).toEqual(['2026-09-10', '2026-09-11', '2026-09-12'])
+    expect(removePeriod([...days, '2026-08-01'], '2026-09-11')).toEqual(['2026-08-01'])
+  })
+
+  it('does not learn a period length from a period still in progress', () => {
+    const past = [...startPeriod([], '2026-07-01', 4), ...startPeriod([], '2026-07-29', 4)]
+    const current = startPeriod(past, '2026-08-26', 6) // runs past "today"
+    expect(learnAvgPeriodLength(current, '2026-08-28')).toBe(4)
+  })
+})
+
+describe('phaseOnDate', () => {
+  const today = '2026-09-14'
+  const days = [...startPeriod([], '2026-08-03', 5), ...startPeriod([], '2026-09-01', 5)]
+
+  it('uses the real length of a finished cycle for past dates', () => {
+    // Cycle 2026-08-03 -> 2026-09-01 is 29 days, so ovulation is day 15 = 2026-08-17.
+    expect(phaseOnDate('2026-08-17', days, 28, 5, today)?.phase).toBe('ovulation')
+    expect(phaseOnDate('2026-08-17', days, 28, 5, today)?.kind).toBe('history')
+  })
+
+  it('marks the next period as predicted, after her average cycle', () => {
+    const p = phaseOnDate('2026-09-29', days, 28, 5, today)
+    expect(p).toEqual({ phase: 'menstrual', kind: 'predicted', predictedPeriod: true })
+  })
+
+  it('slides a late period to tomorrow instead of predicting it in the past', () => {
+    // Expected 2026-09-29; on 2026-10-02 it is 3 days late.
+    const late = '2026-10-02'
+    expect(phaseOnDate('2026-10-02', days, 28, 5, late)?.phase).toBe('luteal')
+    expect(phaseOnDate('2026-10-03', days, 28, 5, late)?.predictedPeriod).toBe(true)
   })
 })

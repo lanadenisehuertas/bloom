@@ -31,8 +31,8 @@ describe('WeekView', () => {
         <WeekView />
       </MemoryRouter>
     )
-    for (const md of ['09-13', '09-14', '09-15', '09-16', '09-17', '09-18', '09-19']) {
-      expect(await screen.findByText(new RegExp(md))).toBeInTheDocument()
+    for (const md of ['Sep 13', 'Sep 14', 'Sep 15', 'Sep 16', 'Sep 17', 'Sep 18', 'Sep 19']) {
+      expect((await screen.findAllByText(new RegExp(md))).length).toBeGreaterThan(0)
     }
   })
 
@@ -42,7 +42,7 @@ describe('WeekView', () => {
         <WeekView />
       </MemoryRouter>
     )
-    expect(await screen.findByText(/still aiming for 77kg by 2026-10-15/i)).toBeInTheDocument()
+    expect(await screen.findByText(/still aiming for 77 kg by oct 15/i)).toBeInTheDocument()
   })
 
   it('navigates to the next and previous week', async () => {
@@ -51,15 +51,15 @@ describe('WeekView', () => {
         <WeekView />
       </MemoryRouter>
     )
-    expect(await screen.findByText(/09-13/)).toBeInTheDocument()
+    expect((await screen.findAllByText(/Sep 13/)).length).toBeGreaterThan(0)
 
     await userEvent.click(screen.getByRole('button', { name: /next week/i }))
-    expect(await screen.findByText(/09-20/)).toBeInTheDocument()
-    expect(screen.queryByText(/09-13/)).not.toBeInTheDocument()
+    expect((await screen.findAllByText(/Sep 20/)).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/Sep 13/)).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /previous week/i }))
     await userEvent.click(screen.getByRole('button', { name: /previous week/i }))
-    expect(await screen.findByText(/09-06/)).toBeInTheDocument()
+    expect((await screen.findAllByText(/Sep 6\b/)).length).toBeGreaterThan(0)
   })
 
   it('projects a specific cycle phase for a day from the logged period start', async () => {
@@ -75,7 +75,7 @@ describe('WeekView', () => {
       </MemoryRouter>
     )
     // Hand-computed: last period 2026-09-01, 28-day cycle -> 2026-09-14 is cycle day 14 -> ovulation.
-    const todayCard = (await screen.findByText(/09-14/)).closest('div')
+    const todayCard = (await screen.findByText(/Sep 14/)).closest('div')
     expect(todayCard).not.toBeNull()
     expect(await screen.findByText(/ovulation \(projected\)/i)).toBeInTheDocument()
   })

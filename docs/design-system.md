@@ -31,7 +31,7 @@ correct foreground automatically. For secondary text use `TONE_MUTED[tone]`.
 - Both self-hosted via `@fontsource-variable/*` — this is an offline-first PWA, so
   no CDN font loading.
 
-Scale: `text-numeral` (48px) hero numerals · `text-numeral-sm` (32px) stat numerals ·
+Scale: `text-[40px]` hero title on Today · `text-numeral` (48px) hero numerals · `text-numeral-sm` (32px) stat numerals ·
 `text-3xl` screen title · `text-xl` card title · `text-[15px]` body · `text-label` (13px)
 secondary · `text-micro` (11px, uppercase, tracked) pill labels.
 
@@ -42,7 +42,8 @@ Add `.numerals` to any changing number so tabular figures prevent layout jitter.
 - Cards: `rounded-block` (28px), padding `p-5`.
 - Chips/inner surfaces: `rounded-chip` (16px). Buttons/pills: `rounded-full`.
 - Gap between blocks: `space-y-4` / `gap-3`.
-- **No shadows.** Separation comes from colour only.
+- **No shadows, no gradients, no glows.** Separation comes from colour only. White/cream
+  blocks on the cream page get a 2px `border-cream-edge` hairline (`edgeFor(tone)` in `tones.ts`).
 
 ## Components
 
@@ -54,6 +55,8 @@ Add `.numerals` to any changing number so tabular figures prevent layout jitter.
 - `<Modal open onClose title>` — bottom sheet; has Escape, `role="dialog"`, close button.
   **Don't render your own title heading inside it** — pass `title`.
 - `<Tabs>` — cream track, dark active pill.
+- `<WeekStrip logs>` (Today) — seven day circles, filled `forest` once a workout is logged,
+  `mint` for a Minimum Viable Day; the whole strip links to `/week`.
 - `<ProgressRing value label>` — pass `trackClass`/`barClass` to tint per block.
 
 ## Screen recipe
@@ -64,6 +67,51 @@ Add `.numerals` to any changing number so tabular figures prevent layout jitter.
    the same tone twice in a row.
 4. Exactly **one** `primary` button per screen.
 
+## Motion
+
+One easing family (`--ease-out`, `--ease-spring` in `index.css`), three layers only:
+
+- **Entrance:** a tab's blocks rise in once (360ms, 40ms stagger, `.route-stage`). The tab also resets to the top. The sticky action bar never animates.
+- **Feedback:** press scale on buttons and tiles. Set chips `.pop` when ticked. Sheets slide up (`.sheet-in`). The nav's sun block slides to the active tab.
+- **Signature:** the cycle ring draws its phase arcs, then the today dot lands (`CycleRing`). A logged session opens five petals (`BloomBurst`).
+
+**Takeovers** are full-screen modes: they grow in (`.takeover-in`) and leave faster (`.takeover-out`). There are three:
+
+- **WelcomeSplash:** once a day, before she has trained.
+  - The forest block opens out of a circle (`.iris-open`), the flower blooms, then lines rise in order (`.stagger`).
+  - It shows today's plan, her own reason in quotes, her streak, and buttons for "Let's go", "Just 10 minutes" and "Not now".
+- **FocusSession:** the guided workout.
+  - One move at a time. Moves slide in the direction of travel (`.slide-in-next` / `.slide-in-prev`).
+  - A big sun "Set N done" button. Between sets, the rest ring fills the screen, with +15s and skip.
+  - Timed moves get a start/pause clock that ticks the set off when it ends.
+- **Celebration:** after logging. Petals fall once (`.petal-fall`), the flower opens, the streak counts up (`useCountUp`).
+
+`.nudge` makes the single start button breathe 3 times, then stop. It's an invitation, not a nag.
+All sheets and takeovers portal to `<body>`. Block entrances use fill-mode `backwards`, so no transform stays behind to trap a fixed child.
+
+Gauges move instead of jumping: water fill, sets progress, rest timer drain (linear, because it is a clock).
+Everything has a finished still state, and `prefers-reduced-motion` collapses it all.
+
+## Cycle model (`domain/cycle.ts`)
+
+- **"Period started this day"** fills her learned period length (default 5). The day after a period becomes "Add to period (it ran longer)". A middle day offers "Period ended this day". Every edit has an undo toast.
+- **`phaseOnDate` is the single source for any date's phase:**
+  - Logged days are menstrual.
+  - Past cycles use their own real length.
+  - Future cycles repeat her average, and predicted periods show as dashed rose.
+  - A late period slides the prediction to tomorrow. Past two weeks late, the data counts as stale and the phase is estimated.
+- **Learning:**
+  - Averages come from her last 6 plausible cycles (18 to 45 days). Gaps from a forgotten period are ignored.
+  - Period length comes from finished periods only.
+  - Ovulation is rounded from length minus 14.
+- **Training effect:**
+  - Menstrual: reps cut 30%, recovery swap offered, 75s rest.
+  - Follicular: overload nudge, 45s rest.
+  - Ovulation: test day, 60s rest.
+  - Early luteal: normal, 60s rest.
+  - Late luteal (last 7 days): reps cut 15%, 75s rest.
+- No fertile window by design. Calendar ovulation estimates are unreliable, and this is not a contraception tool.
+
 ## Non-negotiables
 
 - Touch targets >= 48px; 8px+ between them.
@@ -71,5 +119,5 @@ Add `.numerals` to any changing number so tabular figures prevent layout jitter.
 - Inputs: `rounded-chip border-2 border-cream-edge bg-white px-4 py-3 min-h-[48px]`, always
   with a visible `<label>` (never placeholder-only).
 - Focus ring is global (`:focus-visible` in index.css) — never remove it.
-- `prefers-reduced-motion` is handled globally; transitions 200ms.
+- `prefers-reduced-motion` is handled globally; micro-transitions 200ms, see Motion.
 - No emoji as icons — lucide-react only.

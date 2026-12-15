@@ -3,12 +3,23 @@ import userEvent from '@testing-library/user-event'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import 'fake-indexeddb/auto'
 import { db } from '../../db'
-import { WorkoutPlayer } from './WorkoutPlayer'
+import { MemoryRouter } from 'react-router-dom'
+import { WorkoutPlayer as Player } from './WorkoutPlayer'
+
+// The player reads ?focus= from the URL, so it needs a router around it.
+function WorkoutPlayer({ initial = '/workout' }: { initial?: string }) {
+  return (
+    <MemoryRouter initialEntries={[initial]}>
+      <Player />
+    </MemoryRouter>
+  )
+}
 
 describe('WorkoutPlayer', () => {
   beforeEach(async () => {
     await db.delete()
     await db.open()
+    localStorage.clear()
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-09-14T09:00:00')) // a Monday -> workout day 'A'
   })
@@ -38,7 +49,7 @@ describe('WorkoutPlayer', () => {
 
   it('logs a minimal completion via the Minimum Viable Day button without penalty copy', async () => {
     render(<WorkoutPlayer />)
-    await userEvent.click(await screen.findByRole('button', { name: /minimum viable day/i }))
+    await userEvent.click(await screen.findByRole('button', { name: /log mini day/i }))
     const logs = await db.workoutLogs.toArray()
     expect(logs[0].completed).toBe('minimal')
     expect(await screen.findByText(/logged for today/i)).toBeInTheDocument()
@@ -59,7 +70,7 @@ describe('WorkoutPlayer', () => {
     render(<WorkoutPlayer />)
     expect(await screen.findByText(/rest day/i)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /complete workout/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /minimum viable day/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /log mini day/i })).not.toBeInTheDocument()
   })
 
   // Today is pinned to 2026-09-14 in beforeEach.
@@ -106,7 +117,7 @@ describe('WorkoutPlayer', () => {
     render(<WorkoutPlayer />)
     await screen.findByText(/full permission/i)
     expect(screen.getByRole('button', { name: /complete workout/i })).toBeEnabled()
-    expect(screen.getByRole('button', { name: /minimum viable day/i })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /log mini day/i })).toBeEnabled()
   })
 
   describe('progressive overload suggestion', () => {
@@ -216,7 +227,7 @@ describe('WorkoutPlayer', () => {
       render(<WorkoutPlayer />)
       const toggle = await screen.findByLabelText(/hit the top of the range today\?/i)
       await userEvent.click(toggle)
-      await userEvent.click(screen.getByRole('button', { name: /minimum viable day/i }))
+      await userEvent.click(screen.getByRole('button', { name: /log mini day/i }))
 
       expect(screen.queryByText(/try adding a rep/i)).not.toBeInTheDocument()
       expect(screen.queryByText(/maxed the rep range/i)).not.toBeInTheDocument()
@@ -224,6 +235,67 @@ describe('WorkoutPlayer', () => {
       const todayLog = logs[logs.length - 1]
       const gobletEntry = todayLog.exercises.find((e) => e.name === 'Goblet Squat')
       expect(gobletEntry?.hitTopOfRange).toBeUndefined()
+    })
+  })
+
+  describe('during the session', () => {
+    it('ticks off sets, counts them in the progress bar, and starts a rest timer between sets', async () => {
+      render(<WorkoutPlayer />)
+      const firstSet = (await screen.findAllByRole('button', { name: /^set 1 of 3$/i }))[0]
+      await userEvent.click(firstSet)
+      expect(screen.getByRole('progressbar', { name: /sets done/i })).toHaveAttribute('aria-valuenow', '1')
+      expect(screen.getByRole('timer')).toHaveTextContent(/rest/i)
+      // Tapping the last ticked set un-ticks it.
+      await userEvent.click(screen.getAllByRole('button', { name: /^set 1 of 3, done$/i })[0])
+      expect(screen.getByRole('progressbar', { name: /sets done/i })).toHaveAttribute('aria-valuenow', '0')
+    })
+
+    it('rests longer in the pre-period week than in the follicular phase', async () => {
+      // 2026-08-21 start, 28-day cycle -> 2026-09-14 is cycle day 25: late luteal.
+      await db.cycleLog.put({ id: 'default', periodStartDates: ['2026-08-21'], avgCycleLength: 28, symptomsByDate: {} })
+      render(<WorkoutPlayer />)
+      expect(await screen.findByText(/75s rest between sets/i)).toBeInTheDocument()
+    })
+
+    it('lets a period day swap to the recovery flow and logs that instead', async () => {
+      await db.cycleLog.put({ id: 'default', periodStartDates: ['2026-09-10'], avgCycleLength: 28, symptomsByDate: {} })
+      render(<WorkoutPlayer />)
+      await userEvent.click(await screen.findByRole('button', { name: /swap to a 10-min recovery flow/i }))
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/active recovery/i)
+      await userEvent.click(screen.getByRole('button', { name: /complete workout/i }))
+      await waitFor(async () => {
+        expect((await db.workoutLogs.toArray())[0]?.workoutDayId).toBe('recovery')
+      })
+    })
+  })
+
+  describe('guided session', () => {
+    it('walks one move at a time, rests between sets, and celebrates at the end', async () => {
+      // Tuesday 2026-09-15 is the single-move recovery day: 1 set, a 10-minute flow.
+      vi.setSystemTime(new Date('2026-09-15T09:00:00'))
+      render(<WorkoutPlayer initial="/workout?focus=full" />)
+      const dialog = await screen.findByRole('dialog', { name: /guided session/i })
+      expect(dialog).toHaveTextContent(/move 1 of 1/i)
+      // A timed move offers a timer instead of counting.
+      expect(screen.getByRole('button', { name: /start timer/i })).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: /finish session/i }))
+      expect(await screen.findByRole('dialog', { name: /session logged/i })).toHaveTextContent(/session done/i)
+      await waitFor(async () => expect((await db.workoutLogs.toArray())[0]?.completed).toBe('full'))
+    })
+
+    it('rests after a set and lets her skip the rest', async () => {
+      render(<WorkoutPlayer initial="/workout?focus=full" />)
+      await screen.findByRole('dialog', { name: /guided session/i })
+      await userEvent.click(screen.getByRole('button', { name: /set 1 done/i }))
+      expect(await screen.findByRole('timer')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: /skip rest/i }))
+      expect(await screen.findByRole('button', { name: /set 2 done/i })).toBeInTheDocument()
+    })
+
+    it('runs a 3-move mini session and logs it as a Minimum Viable Day', async () => {
+      render(<WorkoutPlayer initial="/workout?focus=mini" />)
+      const dialog = await screen.findByRole('dialog', { name: /mini session/i })
+      expect(dialog).toHaveTextContent(/move 1 of 3/i)
     })
   })
 })

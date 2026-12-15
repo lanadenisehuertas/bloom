@@ -5,24 +5,17 @@ import { checkMissedWorkouts } from '../../domain/adaptiveRecalc'
 import { getScheduledDay } from '../../data/workoutProgram'
 import { useSettings } from '../../hooks/useSettings'
 import { useProfile } from '../../hooks/useProfile'
+import { addDaysLocal, parseLocalDate, todayLocalDate, toLocalDateString } from '../../lib/localDate'
 
 const REAL_WORKOUT_DAY_IDS = new Set(['A', 'B', 'C', 'D'])
 
 function startOfWeek(date: string): string {
-  const d = new Date(date)
-  const day = d.getDay()
-  d.setDate(d.getDate() - day)
-  return d.toISOString().slice(0, 10)
+  return addDaysLocal(date, -parseLocalDate(date).getDay())
 }
 
 function datesBetween(start: string, endExclusive: string): string[] {
   const dates: string[] = []
-  const cursor = new Date(start)
-  const end = new Date(endExclusive)
-  while (cursor < end) {
-    dates.push(cursor.toISOString().slice(0, 10))
-    cursor.setDate(cursor.getDate() + 1)
-  }
+  for (let d = start; d < endExclusive; d = addDaysLocal(d, 1)) dates.push(d)
   return dates
 }
 
@@ -45,12 +38,12 @@ export function useMotivationState() {
     settings.graceDaysAvailable - settings.graceDaysUsedThisMonth
   )
 
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayLocalDate()
   const thisWeekStart = startOfWeek(today)
   // Clamp the range to never start before the user's profile was created — a
   // mid-week signup shouldn't have days before the app was even installed
   // counted as "missed" real workout days.
-  const profileCreatedDate = profile?.createdAt?.slice(0, 10)
+  const profileCreatedDate = profile?.createdAt ? toLocalDateString(new Date(profile.createdAt)) : undefined
   const rangeStart =
     profileCreatedDate && profileCreatedDate > thisWeekStart ? profileCreatedDate : thisWeekStart
   const loggedDates = new Set(logs.map((l) => l.date))
@@ -62,7 +55,7 @@ export function useMotivationState() {
   // that absence directly: for each past day this week that was scheduled as a
   // real workout (A/B/C/D, not recovery/rest), no logged entry means it was missed.
   const missedThisWeek = datesBetween(rangeStart, today).filter((date) => {
-    const dayOfWeek = new Date(date).getDay()
+    const dayOfWeek = parseLocalDate(date).getDay()
     const scheduledDay = getScheduledDay(dayOfWeek)
     return REAL_WORKOUT_DAY_IDS.has(scheduledDay.id) && !loggedDates.has(date)
   }).length

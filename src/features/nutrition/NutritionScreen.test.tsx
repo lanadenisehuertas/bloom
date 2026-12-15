@@ -21,9 +21,8 @@ describe('NutritionScreen', () => {
     expect(await screen.findByText('Chicken thigh (skinless)')).toBeInTheDocument()
   })
 
-  it('shows a helpful message when no meals are selected for the grocery list', async () => {
+  it('hides the grocery list button until a meal is picked', async () => {
     render(<NutritionScreen />)
-    await userEvent.click(screen.getByRole('button', { name: /grocery list/i }))
-    expect(await screen.findByText(/no meals selected/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /grocery list for/i })).not.toBeInTheDocument()
   })
 })

@@ -1,8 +1,7 @@
 import { Card } from '../../components/Card'
 import { TONE_MUTED } from '../../components/tones'
 import { Button } from '../../components/Button'
-import { Pill } from '../../components/Pill'
-import { Sparkles } from 'lucide-react'
+import { formatDate } from '../../lib/localDate'
 import { GoalPaceResult } from '../../domain/nutrition'
 
 export function RealisticGoalScreen({
@@ -19,19 +18,14 @@ export function RealisticGoalScreen({
   return (
     <div className="space-y-4">
       <Card tone="forest">
-        <Pill className="bg-white/20 text-white">
-          <Sparkles size={13} aria-hidden="true" />
-          Good news
-        </Pill>
-
         {/* Only one element on this screen may match /realistic/i — a test asserts a
             single match. Keep alternative wording elsewhere. */}
-        <h2 className="mt-3 font-display text-[30px] font-extrabold leading-[1.12]">
+        <h2 className="font-display text-[30px] font-extrabold leading-[1.12]">
           Let's set a realistic pace
         </h2>
 
         <p className={`mt-3 text-[15px] leading-relaxed ${TONE_MUTED.forest}`}>
-          Hitting your goal by {goalDate} would mean losing about{' '}
+          Hitting your goal by {formatDate(goalDate)} would mean losing about{' '}
           <strong className="font-bold text-white">{result.requiredWeeklyLossKg.toFixed(1)}kg a week</strong> —
           faster than is safe for your muscle and hormonal health (the safe ceiling is{' '}
           {result.safeWeeklyCapKg.toFixed(1)}kg/week).
@@ -44,19 +38,19 @@ export function RealisticGoalScreen({
       </Card>
 
       <Card tone="sun">
-        <Pill className="bg-ink-900/10">Your checkpoint</Pill>
-        <div className="mt-3 flex items-baseline gap-2">
+        <h3 className="font-display text-lg font-bold">Your checkpoint</h3>
+        <div className="mt-1 flex items-baseline gap-2">
           <span className="numerals font-display text-numeral font-extrabold">
             {result.checkpointWeightKg}
           </span>
           <span className="font-display text-2xl font-extrabold">kg</span>
         </div>
-        <p className={`text-label font-bold ${TONE_MUTED.sun}`}>by {goalDate}</p>
+        <p className={`text-label font-bold ${TONE_MUTED.sun}`}>by {formatDate(goalDate)}</p>
 
         <div className="mt-4 rounded-chip bg-ink-900/10 p-3">
           <p className="text-label font-medium">
             Full goal, at a safe pace, by{' '}
-            <strong className="font-bold">{result.recommendedGoalDate}</strong>
+            <strong className="font-bold">{formatDate(result.recommendedGoalDate)}</strong>
           </p>
         </div>
       </Card>

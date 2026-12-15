@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react'
-import { CalendarHeart, ChevronLeft, ChevronRight, Droplet, RotateCcw } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Droplet, Plus, RotateCcw, Scissors, Trash2 } from 'lucide-react'
+import { useToast } from '../../components/Toast'
 import { Card } from '../../components/Card'
 import { Tone, TONE_MUTED } from '../../components/tones'
 import { Button } from '../../components/Button'
-import { Pill } from '../../components/Pill'
+import { CycleRing } from '../../components/CycleRing'
 import { StatTile } from '../../components/StatTile'
 import { useCycle } from '../../hooks/useCycle'
-import { CyclePhase, projectCyclePhase } from '../../domain/cycle'
+import { CyclePhase, adjacentRun, derivePeriodStartDates, periodRunContaining, phaseOnDate } from '../../domain/cycle'
 import { buildMonthGrid, monthKey, addMonths, formatMonth } from '../../domain/month'
-import { todayLocalDate } from '../../lib/localDate'
+import { formatDate, todayLocalDate } from '../../lib/localDate'
 
 const PHASE_LABELS: Record<CyclePhase, string> = {
   menstrual: 'Menstrual', follicular: 'Follicular', ovulation: 'Ovulation', luteal: 'Luteal',
@@ -30,6 +31,14 @@ const PHASE_CELL: Record<CyclePhase, string> = {
 
 const PHASES: CyclePhase[] = ['menstrual', 'follicular', 'ovulation', 'luteal']
 
+/** What the phase changes in her plan — the reason the tracker exists. */
+const PHASE_TRAINING: Record<CyclePhase, string> = {
+  menstrual: 'Workouts drop about 30% of reps, and a gentle recovery session is one tap away.',
+  follicular: 'Rising estrogen: your best window to add a rep or a little resistance.',
+  ovulation: 'Peak strength. A good day to test a max clean rep, with extra care on landings.',
+  luteal: 'Volume stays. In the last week before your period, reps trim a little and rest runs longer.',
+}
+
 const SYMPTOMS = ['Cramps', 'Bloating', 'Headache', 'Fatigue', 'Mood swings', 'Sore breasts', 'Cravings', 'Back pain']
 
 const WEEKDAY_INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
@@ -37,6 +46,8 @@ const WEEKDAY_INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 export function CycleTracker() {
   const {
     cycleDay,
+    isEstimated,
+    forecast,
     phase,
     detectedPhase,
     isPhaseOverridden,
@@ -45,6 +56,11 @@ export function CycleTracker() {
     avgPeriodLength,
     symptomsByDate,
     togglePeriodDay,
+    startPeriodOn,
+    addPeriodDay,
+    endPeriodOnDate,
+    removePeriodContaining,
+    restorePeriodDays,
     setSymptoms,
     setPhaseOverride,
   } = useCycle()
@@ -55,24 +71,23 @@ export function CycleTracker() {
 
   const cells = useMemo(() => buildMonthGrid(month), [month])
   const periodSet = useMemo(() => new Set(periodDays), [periodDays])
-  const lastPeriodStart = useMemo(() => {
-    const starts = [...periodDays].sort()
-    return starts[0] ? starts[starts.length - 1] : undefined
-  }, [periodDays])
 
   const tone: Tone = phase ? PHASE_TONES[phase] : 'cream'
-  const onDark = tone === 'rose'
-  const chipClass = onDark ? 'bg-white/20' : 'bg-ink-900/10'
 
   const selectedSymptoms = symptomsByDate[selected] ?? []
-  const selectedIsPeriod = periodSet.has(selected)
   const selectedIsFuture = selected > today
 
-  /** A day's phase: real when she's logged it as a bleed day, projected otherwise. */
-  function phaseForDate(date: string): CyclePhase | null {
-    if (periodSet.has(date)) return 'menstrual'
-    if (!lastPeriodStart) return null
-    return projectCyclePhase(lastPeriodStart, date, avgCycleLength, avgPeriodLength)
+  const toast = useToast()
+  const run = periodRunContaining(periodDays, selected)
+  const neighbour = adjacentRun(periodDays, selected)
+  const fillLength = Math.round(avgPeriodLength)
+  const loggedCycles = derivePeriodStartDates(periodDays).length
+
+  /** Every edit gets an undo: a mis-tap on a calendar shouldn't cost a period. */
+  async function editPeriod(change: () => Promise<void>, message: string) {
+    const before = periodDays
+    await change()
+    toast({ message, undo: () => restorePeriodDays(before) })
   }
 
   function toggleSymptom(symptom: string) {
@@ -91,23 +106,32 @@ export function CycleTracker() {
 
       {/* Hero: the phase, coloured by the phase itself */}
       <Card tone={tone}>
-        <Pill className={onDark ? 'bg-white/20 text-white' : 'bg-ink-900/10'}>
-          <CalendarHeart size={13} aria-hidden="true" />
-          Current phase
-        </Pill>
-        <h2 className="mt-3 font-display text-[32px] font-extrabold leading-[1.1]">
-          {phase ? PHASE_LABELS[phase] : 'Tap the days you bleed to begin tracking'}
-        </h2>
-        {cycleDay ? (
-          <div className={`mt-4 inline-flex items-baseline gap-2 rounded-chip px-4 py-2 ${chipClass}`}>
-            <span className="numerals font-display text-numeral-sm font-extrabold">{cycleDay}</span>
-            <span className={`text-label font-bold ${TONE_MUTED[tone]}`}>day of cycle</span>
-          </div>
-        ) : null}
-        <p className={`mt-3 text-label ${TONE_MUTED[tone]}`}>
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="font-display text-[32px] font-extrabold leading-[1.1]">
+            {phase ? PHASE_LABELS[phase] : 'Mark the days you bleed to start'}
+          </h2>
+          {cycleDay && (
+            <CycleRing cycleDay={cycleDay} cycleLength={avgCycleLength} periodLength={avgPeriodLength} size={92} />
+          )}
+        </div>
+        {isPhaseOverridden && (
+          <p className={`mt-1 text-label font-bold ${TONE_MUTED[tone]}`}>Set by you for today</p>
+        )}
+        {forecast && (
+          <p className="mt-3 text-[15px] font-bold leading-snug">
+            {isEstimated
+              ? 'No period logged for a while, so this phase is estimated from your average. Mark your latest period below to resync.'
+              : forecast.isLate
+              ? `Your period was expected ${-forecast.daysUntilNextPeriod} days ago. Mark it below when it starts and Bloom re-learns your cycle.`
+              : forecast.daysUntilNextPeriod <= 0
+                ? 'Your period is due about now.'
+                : `Next period in about ${forecast.daysUntilNextPeriod} day${forecast.daysUntilNextPeriod === 1 ? '' : 's'}, around ${formatDate(forecast.nextPeriodDate)}.`}
+          </p>
+        )}
+        <p className={`mt-2 text-label ${TONE_MUTED[tone]}`}>
           {phase
-            ? 'Your workouts follow this automatically — intensity eases during your period and builds back up after it.'
-            : 'Once you log a period, your whole plan starts adapting to your cycle.'}
+            ? PHASE_TRAINING[phase]
+            : 'Pick a day on the calendar below and mark it. Once a period is logged, your workouts adapt to your cycle.'}
         </p>
       </Card>
 
@@ -143,8 +167,12 @@ export function CycleTracker() {
 
         <div role="grid" aria-label="Cycle calendar" className="grid grid-cols-7 gap-1">
           {cells.map((cell) => {
-            const cellPhase = phaseForDate(cell.date)
+            const dayInfo = phaseOnDate(cell.date, periodDays, avgCycleLength, avgPeriodLength, today)
+            const cellPhase = dayInfo?.phase ?? null
             const isPeriod = periodSet.has(cell.date)
+            // Filled in from her usual length but not lived yet: shown as expected.
+            const isExpectedPeriod = isPeriod && cell.date > today
+            const isPredictedPeriod = dayInfo?.predictedPeriod ?? false
             const isToday = cell.date === today
             const isSelected = cell.date === selected
             const hasSymptoms = (symptomsByDate[cell.date]?.length ?? 0) > 0
@@ -154,14 +182,24 @@ export function CycleTracker() {
                 key={cell.date}
                 type="button"
                 role="gridcell"
-                aria-label={`${cell.date}${isPeriod ? ', period day' : ''}${
-                  cellPhase ? `, ${PHASE_LABELS[cellPhase]}` : ''
+                aria-label={`${formatDate(cell.date, { weekday: true })}${
+                  isExpectedPeriod ? ', expected period day' : isPeriod ? ', period day' : isPredictedPeriod ? ', predicted period' : cellPhase ? `, ${PHASE_LABELS[cellPhase]}` : ''
                 }`}
                 aria-selected={isSelected}
                 onClick={() => setSelected(cell.date)}
                 className={`relative flex min-h-[44px] flex-col items-center justify-center rounded-chip text-[15px] font-bold transition-colors duration-200 ${
                   cell.inMonth ? '' : 'opacity-35'
-                } ${isPeriod ? 'bg-rose text-white' : cellPhase ? PHASE_CELL[cellPhase] : 'bg-cream-deep'} ${
+                } ${
+                  isExpectedPeriod
+                    ? 'border-2 border-rose bg-rose/15 text-rose'
+                    : isPeriod
+                    ? 'bg-rose text-white'
+                    : isPredictedPeriod
+                      ? 'border-2 border-dashed border-rose bg-rose/5 text-rose'
+                      : cellPhase
+                        ? PHASE_CELL[cellPhase]
+                        : 'text-ink-500'
+                } ${
                   isSelected ? 'ring-2 ring-ink-900' : ''
                 } ${isToday && !isSelected ? 'ring-2 ring-ink-900/30' : ''}`}
               >
@@ -169,7 +207,7 @@ export function CycleTracker() {
                 {hasSymptoms && (
                   <span
                     aria-hidden="true"
-                    className={`absolute bottom-1 h-1 w-1 rounded-full ${isPeriod ? 'bg-white' : 'bg-ink-900/50'}`}
+                    className={`absolute bottom-1 h-1 w-1 rounded-full ${isPeriod && !isExpectedPeriod ? 'bg-white' : 'bg-ink-900/50'}`}
                   />
                 )}
               </button>
@@ -178,44 +216,103 @@ export function CycleTracker() {
         </div>
 
         {/* Legend — colour is never the only signal, so it's spelled out. */}
-        <div className="flex flex-wrap gap-x-3 gap-y-1 pt-1">
-          {PHASES.map((p) => (
-            <span key={p} className="flex items-center gap-1 text-micro font-bold text-ink-500">
-              <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${PHASE_CELL[p]}`} />
-              {PHASE_LABELS[p]}
-            </span>
+        <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5 pt-1">
+          {[
+            ['bg-rose', 'Period'],
+            ['border-2 border-rose bg-rose/15', 'Period (expected)'],
+            ['border-2 border-dashed border-rose', 'Predicted period'],
+            ...PHASES.filter((p) => p !== 'menstrual').map((p) => [PHASE_CELL[p], PHASE_LABELS[p]]),
+          ].map(([swatch, label]) => (
+            <li key={label} className="flex items-center gap-2 text-label font-medium text-ink-700">
+              <span aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 rounded-[5px] ${swatch}`} />
+              {label}
+            </li>
           ))}
-          <span className="flex items-center gap-1 text-micro font-bold text-ink-500">
-            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-rose" />
-            Logged period
-          </span>
-        </div>
+        </ul>
       </Card>
 
       {/* Selected-day detail */}
       <Card tone="cream" className="space-y-3">
         <h2 className="font-display text-xl font-extrabold">
-          {selected === today ? 'Today' : selected}
+          {selected === today ? 'Today' : formatDate(selected, { weekday: true })}
         </h2>
 
-        {selectedIsFuture ? (
+        {selectedIsFuture && !run ? (
           <p className="text-label text-ink-500">
             This day hasn&rsquo;t happened yet — the colour is Bloom&rsquo;s projection from your
             logged history.
           </p>
-        ) : (
+        ) : run ? (
+          // A period day: end it here, trim it, or remove a mis-logged period.
+          <div className="space-y-2">
+            <p className="text-label font-medium text-ink-500">
+              Day {run.indexOf(selected) + 1} of a {run.length}-day period
+              {run[run.length - 1] > today ? ' (later days are filled in from your usual length)' : ''}.
+            </p>
+            {selected !== run[run.length - 1] ? (
+              <Button
+                variant="secondary"
+                className="w-full gap-2"
+                onClick={() => editPeriod(() => endPeriodOnDate(selected), `Period ends ${formatDate(selected)}`)}
+              >
+                <Scissors size={17} aria-hidden="true" />
+                Period ended this day
+              </Button>
+            ) : (
+              <Button
+                variant="secondary"
+                className="w-full gap-2"
+                onClick={() => editPeriod(() => togglePeriodDay(selected), 'Day removed from your period')}
+              >
+                <Droplet size={17} aria-hidden="true" />
+                Not a period day
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              className="w-full gap-2"
+              onClick={() => editPeriod(() => removePeriodContaining(selected), 'Period removed')}
+            >
+              <Trash2 size={16} aria-hidden="true" />
+              Remove this whole period
+            </Button>
+          </div>
+        ) : neighbour ? (
+          // Right next to a logged period: it ran a day longer (or started earlier).
           <Button
-            variant={selectedIsPeriod ? 'primary' : 'secondary'}
             className="w-full gap-2"
-            onClick={() => togglePeriodDay(selected)}
+            onClick={() =>
+              editPeriod(
+                () => addPeriodDay(selected),
+                neighbour === 'after' ? 'Period extended by a day' : 'Period now starts a day earlier'
+              )
+            }
           >
-            <Droplet size={17} aria-hidden="true" />
-            {selectedIsPeriod ? 'Logged as a period day — tap to remove' : 'Mark as a period day'}
+            <Plus size={17} aria-hidden="true" />
+            {neighbour === 'after' ? 'Add to period (it ran longer)' : 'Add to period (it started earlier)'}
           </Button>
+        ) : (
+          <div className="space-y-1">
+            <Button
+              className="w-full gap-2"
+              onClick={() =>
+                editPeriod(
+                  () => startPeriodOn(selected),
+                  `Period logged from ${formatDate(selected)}, ${fillLength} days`
+                )
+              }
+            >
+              <Droplet size={17} aria-hidden="true" />
+              Period started this day
+            </Button>
+            <p className="px-1 text-label text-ink-500">
+              Fills in your usual {fillLength} days. Ran longer or shorter? Tap a day to adjust.
+            </p>
+          </div>
         )}
 
         <div>
-          <p className="mb-2 text-label font-bold">Symptoms</p>
+          <p className="mb-2 mt-2 text-label font-bold">Symptoms</p>
           <div className="flex flex-wrap gap-2">
             {SYMPTOMS.map((symptom) => {
               const on = selectedSymptoms.includes(symptom)
@@ -239,8 +336,15 @@ export function CycleTracker() {
 
       <div className="grid grid-cols-2 gap-3">
         <StatTile tone="sky" value={`${Math.round(avgCycleLength)}`} label="Avg cycle length (days)" />
-        <StatTile tone="blush" value={`${avgPeriodLength}`} label="Avg period length (days)" />
+        <StatTile tone="blush" value={`${Math.round(avgPeriodLength)}`} label="Avg period length (days)" />
       </div>
+      {loggedCycles < 3 && (
+        <p className="px-1 text-label text-ink-500">
+          {loggedCycles === 0
+            ? 'Using typical averages (28-day cycle, 5-day period) until you log periods.'
+            : `Learning your cycle: ${loggedCycles} of 3 periods logged. Predictions personalise from your own history as you log more.`}
+        </p>
+      )}
 
       {/* Manual override — the spec calls for auto-detection that is always overridable. */}
       {detectedPhase && (

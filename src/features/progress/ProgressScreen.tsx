@@ -14,7 +14,8 @@ import { CalendarClock, Ruler, TrendingUp, Award } from 'lucide-react'
 import { db } from '../../db'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
-import { Pill } from '../../components/Pill'
+import { WeighIn } from './WeighIn'
+import { formatDate } from '../../lib/localDate'
 import { Tone, TONE_MUTED } from '../../components/tones'
 import { useProfile } from '../../hooks/useProfile'
 import { useMeasurements } from '../../hooks/useMeasurements'
@@ -69,7 +70,7 @@ export function ProgressScreen() {
   const reducedMotion = prefersReducedMotion()
 
   const weightChartData = {
-    labels: weighIns.map((d) => d.date),
+    labels: weighIns.map((d) => formatDate(d.date)),
     datasets: [
       {
         label: '7-day avg weight (kg)',
@@ -94,11 +95,11 @@ export function ProgressScreen() {
   }
 
   const measurementChartData = {
-    labels: sortedMeasurements.slice().reverse().map((m) => m.date),
+    labels: sortedMeasurements.slice().reverse().map((m) => formatDate(m.date)),
     datasets: [
       {
         label: 'Waist (cm)',
-        data: sortedMeasurements.slice().reverse().map((m) => m.waistCm),
+        data: sortedMeasurements.slice().reverse().map((m) => m.waistCm ?? null),
         borderColor: '#A81E49',
         backgroundColor: 'rgba(168,30,73,0.08)',
         fill: true,
@@ -107,7 +108,7 @@ export function ProgressScreen() {
       },
       {
         label: 'Hips (cm)',
-        data: sortedMeasurements.slice().reverse().map((m) => m.hipsCm),
+        data: sortedMeasurements.slice().reverse().map((m) => m.hipsCm ?? null),
         borderColor: '#A292FF',
         backgroundColor: 'transparent',
         pointRadius: 2,
@@ -115,7 +116,7 @@ export function ProgressScreen() {
       },
       {
         label: 'Upper arm (cm)',
-        data: sortedMeasurements.slice().reverse().map((m) => m.upperArmCm),
+        data: sortedMeasurements.slice().reverse().map((m) => m.upperArmCm ?? null),
         borderColor: '#7CC6FF',
         backgroundColor: 'transparent',
         pointRadius: 2,
@@ -123,7 +124,7 @@ export function ProgressScreen() {
       },
       {
         label: 'Thigh (cm)',
-        data: sortedMeasurements.slice().reverse().map((m) => m.thighCm),
+        data: sortedMeasurements.slice().reverse().map((m) => m.thighCm ?? null),
         borderColor: '#F2B52E',
         backgroundColor: 'transparent',
         pointRadius: 2,
@@ -157,21 +158,27 @@ export function ProgressScreen() {
 
       {/* Hero: the number she's steering by */}
       <Card tone="forest">
-        <Pill className="bg-white/20 text-white">7-day average</Pill>
         {latestAvg ? (
-          <div className="mt-3">
+          <>
             <span className="numerals font-display text-numeral font-extrabold">
-              {latestAvg.toFixed(1)}kg
+              {latestAvg.toFixed(1)}
+              <span className="ml-1 text-2xl">kg</span>
             </span>
-          </div>
+            <p className={`mt-1 text-label font-medium ${TONE_MUTED.forest}`}>
+              7-day average from {weighIns.length} weigh-in{weighIns.length === 1 ? '' : 's'}. Daily
+              ups and downs are mostly water, so this is the number to watch.
+            </p>
+          </>
         ) : (
           <>
-            <div className="mt-3 font-display text-numeral font-extrabold">—</div>
+            <h2 className="font-display text-2xl font-extrabold leading-tight">Start your trend</h2>
             <p className={`mt-1 text-label font-medium ${TONE_MUTED.forest}`}>
-              Log your weight to start seeing your trend.
+              Weigh in a few mornings a week. Bloom averages the last 7 so one salty dinner
+              never looks like a setback.
             </p>
           </>
         )}
+        <WeighIn />
       </Card>
 
       {showMeasurementReminder && (
@@ -238,7 +245,7 @@ export function ProgressScreen() {
                 <Award size={18} aria-hidden="true" />
                 <p className="mt-2 font-display text-[15px] font-extrabold leading-snug">{m.label}</p>
                 <p className={`mt-1 text-label font-medium ${TONE_MUTED[MILESTONE_TONES[i % MILESTONE_TONES.length]]}`}>
-                  {m.unlockedDate}
+                  {formatDate(m.unlockedDate)}
                 </p>
               </Card>
             ))}

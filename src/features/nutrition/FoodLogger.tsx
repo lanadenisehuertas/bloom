@@ -3,7 +3,7 @@ import { Search, Plus, Trash2, Clock3 } from 'lucide-react'
 import { Card } from '../../components/Card'
 import { Tone, TONE_MUTED } from '../../components/tones'
 import { Button } from '../../components/Button'
-import { Pill } from '../../components/Pill'
+import { useToast } from '../../components/Toast'
 import { Modal } from '../../components/Modal'
 import { useFoodLog, useFrequentFoods } from '../../hooks/useFoodLog'
 import { searchFoods, getFoodById } from '../../data/foods'
@@ -149,7 +149,14 @@ function QuickAddModal({
   const [protein, setProtein] = useState('')
 
   const kcalValue = Number(kcal)
-  const canSubmit = kcal.trim() !== '' && kcalValue > 0
+  const proteinValue = protein.trim() === '' ? 0 : Number(protein)
+  // One entry over ~3000 kcal is almost always a typo (an extra digit), and it
+  // would wreck the day's numbers silently. Say so instead of logging it.
+  const kcalError =
+    kcal.trim() === '' ? null : !(kcalValue >= 1 && kcalValue <= 3000) ? 'Enter between 1 and 3000 kcal for one entry.' : null
+  const proteinError =
+    proteinValue >= 0 && proteinValue <= 200 && Number.isFinite(proteinValue) ? null : 'Enter protein between 0 and 200 g.'
+  const canSubmit = kcal.trim() !== '' && !kcalError && !proteinError
 
   return (
     <Modal open={open} onClose={onClose} title="Quick add calories">
@@ -169,8 +176,15 @@ function QuickAddModal({
             min={0}
             value={kcal}
             onChange={(e) => setKcal(e.target.value)}
-            className="min-h-[48px] w-full rounded-chip border-2 border-cream-edge bg-white px-4 py-3"
+            aria-invalid={kcalError ? true : undefined}
+            aria-describedby={kcalError ? 'quick-add-kcal-error' : undefined}
+            className="min-h-[48px] w-full rounded-chip border-2 border-cream-edge bg-white px-4 py-3 aria-[invalid=true]:border-rose"
           />
+          {kcalError && (
+            <p id="quick-add-kcal-error" role="alert" className="mt-1 text-label font-bold text-rose">
+              {kcalError}
+            </p>
+          )}
         </div>
 
         <div>
@@ -184,15 +198,22 @@ function QuickAddModal({
             min={0}
             value={protein}
             onChange={(e) => setProtein(e.target.value)}
-            className="min-h-[48px] w-full rounded-chip border-2 border-cream-edge bg-white px-4 py-3"
+            aria-invalid={proteinError ? true : undefined}
+            aria-describedby={proteinError ? 'quick-add-protein-error' : undefined}
+            className="min-h-[48px] w-full rounded-chip border-2 border-cream-edge bg-white px-4 py-3 aria-[invalid=true]:border-rose"
           />
+          {proteinError && (
+            <p id="quick-add-protein-error" role="alert" className="mt-1 text-label font-bold text-rose">
+              {proteinError}
+            </p>
+          )}
         </div>
 
         <Button
           className="w-full"
           disabled={!canSubmit}
           onClick={() => {
-            onConfirm(kcalValue, Number(protein) || 0)
+            onConfirm(kcalValue, proteinValue)
             setKcal('')
             setProtein('')
             onClose()
@@ -206,7 +227,8 @@ function QuickAddModal({
 }
 
 export function FoodLogger() {
-  const { entries, logFood, logAgain, removeEntry } = useFoodLog()
+  const { entries, logFood, logAgain, removeEntry, restoreEntry } = useFoodLog()
+  const toast = useToast()
   const recents = useFrequentFoods()
   const [query, setQuery] = useState('')
   const [pickerFood, setPickerFood] = useState<Food | undefined>(undefined)
@@ -230,13 +252,23 @@ export function FoodLogger() {
     const food = entry.foodId ? getFoodById(entry.foodId) : undefined
     if (!food) {
       // Quick-add or otherwise unresolvable entries have no serving options to
-      // adjust — one tap re-logs them exactly as they were.
-      logAgain(entry)
+      // adjust — one tap re-logs them exactly as they were, with an undo.
+      void logAgain(entry).then((id) => confirmLogged(entry.name, entry.kcal, id))
       return
     }
     setPickerEntry(entry)
     setPickerFood(food)
     setPickerDefaults({ servingLabel: entry.servingLabel, quantity: entry.quantity })
+  }
+
+  function confirmLogged(name: string, kcal: number, id: number) {
+    toast({ message: `Logged ${name} · ${kcal} kcal`, undo: () => removeEntry(id) })
+  }
+
+  function remove(entry: FoodLogEntry) {
+    if (entry.id === undefined) return
+    void removeEntry(entry.id)
+    toast({ message: `Removed ${entry.name}`, undo: () => restoreEntry(entry) })
   }
 
   function closePicker() {
@@ -247,7 +279,8 @@ export function FoodLogger() {
   function confirmPicker(servingLabel: string, quantity: number) {
     if (!pickerFood) return
     const totals = resolveServingTotals(pickerFood, servingLabel, quantity)
-    logFood({
+    const name = pickerFood.name
+    void logFood({
       slot: pickerEntry?.slot ?? inferSlotFromTime(),
       foodId: pickerFood.id,
       name: pickerFood.name,
@@ -255,7 +288,7 @@ export function FoodLogger() {
       quantity,
       kcal: totals.kcal,
       proteinG: totals.proteinG,
-    })
+    }).then((id) => confirmLogged(name, totals.kcal, id))
   }
 
   return (
@@ -344,7 +377,7 @@ export function FoodLogger() {
           <h2 className="px-1 font-display text-lg font-bold">Today&rsquo;s log</h2>
           {grouped.map(({ slot, entries: slotEntries }) => (
             <Card key={slot} tone={SLOT_TONES[slot]}>
-              <Pill className="bg-ink-900/10">{SLOT_LABELS[slot]}</Pill>
+              <h3 className="font-display text-lg font-bold">{SLOT_LABELS[slot]}</h3>
               <ul className="mt-3 space-y-2">
                 {slotEntries.map((entry) => (
                   <li key={entry.id} className="flex items-center justify-between gap-3">
@@ -357,7 +390,7 @@ export function FoodLogger() {
                     <button
                       type="button"
                       aria-label={`Remove ${entry.name} from today's log`}
-                      onClick={() => entry.id !== undefined && removeEntry(entry.id)}
+                      onClick={() => remove(entry)}
                       className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink-900/10 text-ink-900 transition-colors duration-200 active:bg-ink-900/20"
                     >
                       <Trash2 size={17} aria-hidden="true" />
@@ -385,7 +418,7 @@ export function FoodLogger() {
         open={showQuickAdd}
         onClose={() => setShowQuickAdd(false)}
         onConfirm={(kcal, proteinG) =>
-          logFood({
+          void logFood({
             slot: inferSlotFromTime(),
             foodId: undefined,
             name: 'Quick add',
@@ -393,7 +426,7 @@ export function FoodLogger() {
             quantity: 1,
             kcal,
             proteinG,
-          })
+          }).then((id) => confirmLogged('Quick add', kcal, id))
         }
       />
     </div>

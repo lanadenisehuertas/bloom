@@ -94,7 +94,7 @@ export function Dashboard() {
         <p className="mb-9 rounded-chip rounded-br-[4px] bg-white px-4 py-2.5 font-display text-[15px] font-bold leading-snug">
           {mascotLine(mascot)}
         </p>
-        <Posy mood={mascotMood(mascot)} size={116} greet="wave" tappable className="shrink-0" />
+        <Posy mood={mascotMood(mascot)} size={148} greet="wave" tappable className="-mr-3 -mt-3 shrink-0" />
       </div>
 
       {/* Hero: the one thing that matters today */}

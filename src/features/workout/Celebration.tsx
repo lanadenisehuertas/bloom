@@ -69,7 +69,7 @@ export function Celebration({
       </div>
 
       <div className="stagger relative flex flex-col items-center">
-        <Posy mood="proud" size={176} greet="jump" />
+        <Posy mood="proud" size={230} greet="jump" />
         <h2 className="mt-4 font-display text-[40px] font-extrabold leading-none tracking-tight">
           {minimal ? 'You showed up.' : 'Session done.'}
         </h2>

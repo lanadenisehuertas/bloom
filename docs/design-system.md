@@ -124,13 +124,17 @@ Everything has a finished still state, and `prefers-reduced-motion` collapses it
 
 ## Posy, the mascot
 
-A five-petal flower with a round face and a tiny mint body. Soft gradients are allowed on
-Posy only; every other surface stays flat.
+A soft 3D flower character: five plump petals in the block colours (blush, sun, sky, lilac, coral),
+a round cream face, one smooth mint body, a two-leaf collar and white and coral trainers. She is
+the only 3D thing in the app; every other surface stays flat.
 
-- **Use `<Posy mood size greet tappable />`**, not `Mascot` directly. `Mascot` is the drawing; `Posy` adds reactions.
+- **Use `<Posy mood size greet tappable />`**, not `Mascot` directly. `Mascot` shows one picture; `Posy` animates her.
 - **Mood comes from `mascotMood()`** (`src/domain/mascot.ts`): logged session first, then rest day, phase and time of day. Never set a mood at random.
 - **Reactions play once** and return to the mood: wave (hello), jump (finished set or session), sip (water), giggle (tap), nod (saved). Trigger them with `posyReact()` right after the user's action.
 - **She is never sad, hurt or disappointed.** A missed day changes nothing about her.
-- One large Posy per screen. She needs at least 36px; below 64px only the face reads, so don't rely on her pose.
-- Keep her simple: no clothes, props (except the cup while sipping) or extra features.
-- Reduced motion shows a complete still pose for every mood.
+- **Exercises:** give her `move={posyMoveFor(exercise.id)}`. Every exercise has its own movement, with the equipment it really uses. Add a movement whenever an exercise is added.
+- **Timers:** on a timed move she moves only while the clock runs and holds still when it is paused. Between sets she drinks water until the rest ends.
+- **Opening:** `OpeningScreen` plays once per launch (petals open, then a wave; under 2 seconds; tap to skip). `index.html` shows her as a bud in the same spot while the app loads.
+- One large Posy per screen. Below 72px she is shown as a portrait.
+- Her pictures are made from the 3D model in `scripts/posy`. Don't draw over them; change the model.
+- Reduced motion skips the opening and shows one still picture for every mood and exercise.

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { Posy } from './Posy'
 import { posyReact } from './posyEvents'
 
-const reactionOf = (root: HTMLElement) => root.querySelector('svg')?.getAttribute('data-reaction')
+const reactionOf = (root: HTMLElement) => root.querySelector('.posy-mascot')?.getAttribute('data-reaction')
 
 describe('Posy', () => {
   it('giggles when tapped', async () => {
@@ -24,5 +24,13 @@ describe('Posy', () => {
     render(<Posy mood="ready" />)
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('keeps exercising when something else in the app happens', async () => {
+    const { container } = render(<Posy mood="strong" move="gobletSquat" />)
+    act(() => posyReact('nod'))
+    await new Promise((r) => setTimeout(r, 60))
+    expect(reactionOf(container)).toBeNull()
+    expect(container.querySelector('.posy-mascot')).toHaveAttribute('data-move', 'gobletSquat')
   })
 })

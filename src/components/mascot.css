@@ -1,61 +1,18 @@
-.posy-mascot { overflow: visible; vertical-align: middle; }
-.posy-figure, .posy-reaction, .posy-head, .posy-petals, .posy-eye, .posy-cup, .posy-arm, .posy-foot, .posy-shadow { transform-box: view-box; }
-.posy-figure, .posy-reaction { transform-origin: 80px 145px; }
-.posy-head, .posy-petals { transform-origin: 80px 105px; }
-.posy-eye-left { transform-origin: 64px 68px; }
-.posy-eye-right { transform-origin: 96px 68px; }
-.posy-arm-left { transform-origin: 66px 119px; }
-.posy-arm-right { transform-origin: 94px 119px; }
-.posy-foot-left { transform-origin: 69px 137px; }
-.posy-foot-right { transform-origin: 91px 137px; }
-.posy-shadow { transform-origin: 80px 150px; }
-.posy-figure { animation: posy-breathe 4s ease-in-out infinite; }
-.posy-eye-open { transform-box: fill-box; transform-origin: center; animation: posy-blink 7.3s infinite; }
-.posy-cup { display: none; transform-origin: 80px 122px; }
-.posy-eye-closed, .posy-eye-happy, .posy-mouth-sleep, .posy-mouth-big, .posy-sleep { display: none; }
-.posy-mascot:is([data-mood='cozy'], [data-mood='sleepy'], [data-mood='calm'], [data-mood='proud']) .posy-eye-open { display: none; }
-.posy-mascot:is([data-mood='cozy'], [data-mood='proud']) .posy-eye-happy { display: inline; }
-.posy-mascot:is([data-mood='sleepy'], [data-mood='calm']) .posy-eye-closed { display: inline; }
-.posy-mascot[data-mood='sleepy'] .posy-mouth-small { display: none; }
-.posy-mascot[data-mood='sleepy'] .posy-mouth-sleep { display: inline; }
-.posy-mascot[data-mood='strong'] .posy-arm-right, .posy-mascot[data-mood='proud'] .posy-arm-right { transform: rotate(-84deg); }
-.posy-mascot[data-mood='proud'] .posy-arm-left { transform: rotate(84deg); }
-.posy-mascot[data-mood='strong'] .posy-mouth-small, .posy-mascot[data-mood='proud'] .posy-mouth-small { display: none; }
-.posy-mascot[data-mood='strong'] .posy-mouth-big, .posy-mascot[data-mood='proud'] .posy-mouth-big { display: inline; }
-/* `translate`, not `transform`: the breathing loop owns transform. */
-.posy-mascot[data-mood='cozy'] .posy-figure, .posy-mascot[data-mood='sleepy'] .posy-figure { translate: 0 4px; animation-duration: 5s; }
-.posy-mascot[data-mood='cozy'] .posy-foot-left, .posy-mascot[data-mood='sleepy'] .posy-foot-left { transform: translate(-5px, -2px) rotate(-20deg); }
-.posy-mascot[data-mood='cozy'] .posy-foot-right, .posy-mascot[data-mood='sleepy'] .posy-foot-right { transform: translate(5px, -2px) rotate(20deg); }
-.posy-mascot[data-mood='sleepy'] .posy-head { transform: rotate(6deg); }
-.posy-mascot[data-mood='sleepy'] .posy-petals { transform: scaleY(.96); }
-.posy-mascot[data-mood='sleepy'] .posy-sleep { display: inline; }
-.posy-mascot[data-reaction='wave'] .posy-arm-right { animation: posy-wave 1.2s ease-in-out; }
-.posy-mascot[data-reaction='wave'] .posy-head { animation: posy-tilt 1.2s ease-in-out; }
-.posy-mascot[data-reaction='jump'] .posy-reaction { animation: posy-jump 1s ease-in-out; }
-.posy-mascot[data-reaction='jump'] .posy-arm-left { animation: posy-fling-left 1s ease-in-out; }
-.posy-mascot[data-reaction='jump'] .posy-arm-right { animation: posy-fling-right 1s ease-in-out; }
-.posy-mascot[data-reaction='jump'] .posy-foot-left { animation: posy-kick-left 1s ease-in-out; }
-.posy-mascot[data-reaction='jump'] .posy-foot-right { animation: posy-kick-right 1s ease-in-out; }
-.posy-mascot[data-reaction='jump'] .posy-shadow { animation: posy-shadow-jump 1s ease-in-out; }
-.posy-mascot[data-reaction='sip'] .posy-cup { display: inline; animation: posy-drink 1.4s ease-in-out both; }
-.posy-mascot[data-reaction='sip'] .posy-head { animation: posy-sip 1.4s ease-in-out; }
-.posy-mascot[data-reaction='giggle'] .posy-head { animation: posy-giggle .8s ease-in-out; }
-.posy-mascot[data-reaction='nod'] .posy-head { animation: posy-nod .8s ease-in-out; }
-.posy-mascot:is([data-reaction='jump'], [data-reaction='giggle']) :is(.posy-eye-open, .posy-eye-closed) { display: none; }
-.posy-mascot:is([data-reaction='jump'], [data-reaction='giggle']) .posy-eye-happy { display: inline; }
-@keyframes posy-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025, .98); } }
-@keyframes posy-blink { 0%, 43%, 45%, 48%, 50%, 100% { transform: scaleY(1); } 44%, 49% { transform: scaleY(.1); } }
-/* No 0%/100% frame: it starts and ends at the mood's own pose. */
-@keyframes posy-wave { 18%, 50%, 80% { transform: rotate(-98deg); } 34%, 66% { transform: rotate(-62deg); } }
-@keyframes posy-tilt { 50% { transform: rotate(-9deg); } }
-@keyframes posy-jump { 0%, 100% { transform: translateY(0) scale(1); } 15%, 85% { transform: translateY(0) scale(1.08, .92); } 48% { transform: translateY(-22px) scale(.97, 1.04); } }
-@keyframes posy-fling-left { 30%, 65% { transform: rotate(84deg); } }
-@keyframes posy-fling-right { 30%, 65% { transform: rotate(-84deg); } }
-@keyframes posy-kick-left { 30%, 65% { transform: translate(-4px, 0) rotate(24deg); } }
-@keyframes posy-kick-right { 30%, 65% { transform: translate(4px, 0) rotate(-24deg); } }
-@keyframes posy-shadow-jump { 48% { transform: scale(0.6); opacity: 0.08; } }
-@keyframes posy-drink { 0% { transform: translateY(6px) scale(0); } 18% { transform: translateY(0); } 38%, 72% { transform: translateY(-25px) rotate(-14deg); } 88% { transform: translateY(0); } 100% { transform: translateY(6px) scale(0); } }
-@keyframes posy-sip { 35% { transform: rotate(8deg); } 55% { transform: rotate(4deg); } 75% { transform: rotate(7deg); } }
-@keyframes posy-giggle { 20%, 60% { transform: rotate(-7deg); } 40%, 80% { transform: rotate(7deg); } }
-@keyframes posy-nod { 0%, 100% { transform: scaleY(1); } 35%, 70% { transform: scaleY(.94); } 50% { transform: scaleY(1); } }
+.posy-mascot { position: relative; display: inline-block; flex: none; vertical-align: middle; }
+/* Each picture has spare room around her for raised arms and jumps. */
+.posy-sprite { position: absolute; left: -7.5%; top: -10%; width: 115%; height: 115%; background-repeat: no-repeat; }
+.posy-sprite-portrait { inset: 0; width: 100%; height: 100%; }
+.posy-figure { position: absolute; inset: 0; transform-origin: 50% 94%; }
+.posy-mascot:not([data-move]):not([data-reaction]) .posy-figure { animation: posy-breathe 4s ease-in-out infinite; }
+.posy-mascot[data-reaction='giggle'] .posy-figure { animation: posy-giggle 900ms ease-in-out; }
+.posy-mascot[data-reaction='nod'] .posy-figure { animation: posy-nod 800ms ease-in-out; }
+.posy-blink { animation: posy-blink 5.3s step-end infinite; opacity: 0; }
+.posy-sleep { position: absolute; right: 0; top: 4%; font-family: 'Nunito Variable', Nunito, sans-serif; font-weight: 900; line-height: 1; color: #a292ff; }
+.posy-sleep > span { display: inline-block; animation: posy-doze 3.2s ease-in-out infinite; }
+.posy-sleep > span:last-child { translate: 0 -0.7em; font-size: 0.7em; animation-delay: 500ms; }
+@keyframes posy-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.014, 0.982); } }
+@keyframes posy-giggle { 20%, 60% { transform: rotate(-5deg); } 40%, 80% { transform: rotate(5deg); } }
+@keyframes posy-nod { 0%, 50%, 100% { transform: scale(1); } 25%, 75% { transform: scale(1.04, 0.93); } }
+@keyframes posy-blink { 0% { opacity: 0; } 95% { opacity: 1; } 97.5% { opacity: 0; } }
+@keyframes posy-doze { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .posy-mascot * { animation: none !important; } }

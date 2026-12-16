@@ -116,9 +116,9 @@ export function CycleTracker() {
             {/* Shows the phase's own mood, whatever the time or today's log. */}
             <Posy
               mood={mascotMood({ completedToday: null, isRestDay: false, phase: phase ?? null, hour: 12 })}
-              size={76}
+              size={112}
               tappable
-              className="-ml-1 mt-1"
+              className="-ml-2 mt-1"
             />
           </div>
           {cycleDay && (

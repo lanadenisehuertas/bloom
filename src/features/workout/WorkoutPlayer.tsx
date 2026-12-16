@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Zap, Play } from 'lucide-react'
+import { posyMoveFor } from '../../components/posyMoves'
 import { FocusSession, FocusItem } from './FocusSession'
 import { Celebration } from './Celebration'
 import { useMotivationState } from '../dashboard/useMotivationState'
@@ -171,6 +172,7 @@ export function WorkoutPlayer() {
     const plain = /^\d+$/.test(pe.reps)
     return {
       key: `${index}-${pe.exerciseId}`,
+      move: posyMoveFor(exercise.id),
       name: exercise.name,
       muscleLabel: MUSCLE_GROUP_LABELS[exercise.muscleGroup],
       sets: pe.sets,
@@ -215,7 +217,7 @@ export function WorkoutPlayer() {
           <h1 className="font-display text-3xl font-extrabold leading-tight">{day.title}</h1>
         </header>
         <Card tone="mint">
-          <Posy mood="cozy" size={132} tappable className="mx-auto mb-3 block" />
+          <Posy mood="cozy" size={168} tappable className="mx-auto mb-3 block" />
           <p className="font-body text-[15px] font-medium leading-snug">
             Today's a rest day. Take stock of the week — weigh in, jot down your measurements, and
             notice how you're feeling. No workout to log today.

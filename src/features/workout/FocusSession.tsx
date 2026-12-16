@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { Posy } from '../../components/Posy'
+import { loadPosy, type PosyMoveName } from '../../components/posyMoves'
 import { ArrowLeft, ArrowUpRight, Check, Pause, Play, Plus, SkipForward, X } from 'lucide-react'
 
 export interface FocusItem {
   key: string
   name: string
+  /** The exercise Posy acts out next to it. */
+  move: PosyMoveName
   muscleLabel: string
   sets: number
   reps: string
@@ -99,6 +103,10 @@ export function FocusSession({
   const closeRef = useRef<HTMLButtonElement>(null)
 
   const item = items[index]
+  // She changes pose the instant the move changes, so have the next ones ready.
+  useEffect(() => {
+    for (const clip of ['rest', 'jump-ready', items[index].move, items[index + 1]?.move ?? items[index].move] as const) void loadPosy(clip)
+  }, [items, index])
   const done = Math.min(setsDone[item.key] ?? 0, item.sets)
   const totalSets = items.reduce((s, it) => s + it.sets, 0)
   const doneSets = items.reduce((s, it) => s + Math.min(setsDone[it.key] ?? 0, it.sets), 0)
@@ -209,9 +217,11 @@ export function FocusSession({
 
       {rest ? (
         // Rest: the whole screen is the clock. Next move previewed so she's ready.
-        <div key="rest" className="fade-in flex flex-1 flex-col items-center justify-center gap-6 px-6 text-center">
+        <div key="rest" className="fade-in flex flex-1 flex-col items-center justify-center gap-5 px-6 text-center">
+          {/* Mounted fresh each rest: she celebrates the set, then drinks until the clock ends. */}
+          <Posy mood="ready" move="rest" size={176} greet="jump" className="-mb-2 shrink-0" />
           <div className="relative text-forest">
-            <Ring fraction={restLeft / rest.total} size={240} stroke={14} />
+            <Ring fraction={restLeft / rest.total} size={208} stroke={14} />
             <div className="absolute inset-0 flex flex-col items-center justify-center text-ink-900">
               <span className="text-label font-bold text-ink-500">Rest</span>
               <span className="numerals font-display text-[72px] font-extrabold leading-none" role="timer" aria-live="off">
@@ -251,7 +261,8 @@ export function FocusSession({
           </div>
           <h2 className="mt-2 font-display text-[34px] font-extrabold leading-[1.05] tracking-tight">{item.name}</h2>
 
-          <div className="mt-6 flex items-end gap-4">
+          <div className="mt-4 flex items-center justify-between gap-2">
+            <div className="min-w-0 space-y-4">
             <div>
               <p className="text-label font-bold text-ink-500">Set</p>
               <p className="numerals font-display text-[64px] font-extrabold leading-none">
@@ -259,13 +270,22 @@ export function FocusSession({
                 <span className="text-[28px] text-ink-500">/{item.sets}</span>
               </p>
             </div>
-            <div className="pb-1">
+            <div>
               <p className="text-label font-bold text-ink-500">Target</p>
               <p className="font-display text-2xl font-extrabold leading-tight">{item.reps}</p>
             </div>
+            </div>
+            {/* She does the move with you. On a timed move she starts and pauses with the clock. */}
+            <Posy
+              mood="strong"
+              move={item.move}
+              moving={timed == null || (timer != null && timer.pausedLeft == null)}
+              size={212}
+              className="-mr-2 shrink-0"
+            />
           </div>
 
-          <p className="mt-4 text-[15px] font-bold text-forest">
+          <p className="mt-4 text-[17px] font-bold leading-snug text-forest">
             {cheer(doneSets, totalSets, done + 1 >= item.sets, movesLeft)}
           </p>
 

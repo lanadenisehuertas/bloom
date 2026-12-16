@@ -5,6 +5,8 @@ import { Card } from '../../components/Card'
 import { Tone, TONE_MUTED } from '../../components/tones'
 import { Button } from '../../components/Button'
 import { CycleRing } from '../../components/CycleRing'
+import { Posy } from '../../components/Posy'
+import { mascotMood } from '../../domain/mascot'
 import { StatTile } from '../../components/StatTile'
 import { useCycle } from '../../hooks/useCycle'
 import { CyclePhase, adjacentRun, derivePeriodStartDates, periodRunContaining, phaseOnDate } from '../../domain/cycle'
@@ -107,9 +109,18 @@ export function CycleTracker() {
       {/* Hero: the phase, coloured by the phase itself */}
       <Card tone={tone}>
         <div className="flex items-start justify-between gap-3">
-          <h2 className="font-display text-[32px] font-extrabold leading-[1.1]">
-            {phase ? PHASE_LABELS[phase] : 'Mark the days you bleed to start'}
-          </h2>
+          <div>
+            <h2 className="font-display text-[32px] font-extrabold leading-[1.1]">
+              {phase ? PHASE_LABELS[phase] : 'Mark the days you bleed to start'}
+            </h2>
+            {/* Shows the phase's own mood, whatever the time or today's log. */}
+            <Posy
+              mood={mascotMood({ completedToday: null, isRestDay: false, phase: phase ?? null, hour: 12 })}
+              size={112}
+              tappable
+              className="-ml-2 mt-1"
+            />
+          </div>
           {cycleDay && (
             <CycleRing cycleDay={cycleDay} cycleLength={avgCycleLength} periodLength={avgPeriodLength} size={92} />
           )}

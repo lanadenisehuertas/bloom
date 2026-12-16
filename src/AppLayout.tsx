@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { Outlet, Navigate, useLocation } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
 import { BottomNav } from './components/BottomNav'
+import { LoadingScreen } from './components/OpeningScreen'
 import { ToastProvider } from './components/Toast'
 import { WelcomeSplash } from './components/WelcomeSplash'
 import { db } from './db'
@@ -32,7 +33,7 @@ function RouteStage() {
 export function AppLayout() {
   const profile = useLiveQuery(() => db.profile.get('default'), [], LOADING)
 
-  if (profile === LOADING) return null // still loading
+  if (profile === LOADING) return <LoadingScreen />
   if (!profile) return <Navigate to="/onboarding" replace />
 
   return (

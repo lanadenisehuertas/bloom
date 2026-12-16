@@ -1,0 +1,330 @@
+{
+ "overheadPress": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 2400
+ },
+ "curl": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 2200
+ },
+ "pullApart": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 2200
+ },
+ "reverseFly": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 2400
+ },
+ "pulldown": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 2400
+ },
+ "pallof": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 2600
+ },
+ "sideBend": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 2400
+ },
+ "bandedSquat": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 2400
+ },
+ "sideStep": {
+  "spans": 4,
+  "steps": 6,
+  "ms": 3200
+ },
+ "legOut": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 2200
+ },
+ "jacks": {
+  "spans": 4,
+  "steps": 6,
+  "ms": 1100
+ },
+ "march": {
+  "spans": 4,
+  "steps": 6,
+  "ms": 1400
+ },
+ "reach": {
+  "spans": 4,
+  "steps": 6,
+  "ms": 5200
+ },
+ "breathe": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 6000
+ },
+ "gobletSquat": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 2400
+ },
+ "deadlift": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 2800
+ },
+ "row": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 2000
+ },
+ "kickback": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 2000
+ },
+ "stepUp": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 2200
+ },
+ "wallPush": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 2400
+ },
+ "inclinePush": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 2400
+ },
+ "kneePush": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 2400
+ },
+ "pushUp": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 2400
+ },
+ "negativePush": {
+  "spans": 3,
+  "steps": 6,
+  "ms": 7000
+ },
+ "plank": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 2400
+ },
+ "taps": {
+  "spans": 4,
+  "steps": 6,
+  "ms": 2400
+ },
+ "donkey": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 2000
+ },
+ "hydrant": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 2000
+ },
+ "birdDog": {
+  "spans": 4,
+  "steps": 6,
+  "ms": 5000
+ },
+ "bridge": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 2400
+ },
+ "bridgePulse": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 1100
+ },
+ "singleBridge": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 2400
+ },
+ "bridgeMarch": {
+  "spans": 4,
+  "steps": 6,
+  "ms": 3200
+ },
+ "deadBug": {
+  "spans": 4,
+  "steps": 6,
+  "ms": 5000
+ },
+ "hipThrust": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 2400
+ },
+ "legRaise": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 2200
+ },
+ "clam": {
+  "spans": 1,
+  "steps": 11,
+  "pingPong": true,
+  "ms": 2200
+ },
+ "rest": {
+  "spans": 5,
+  "steps": 5,
+  "ms": 5000
+ },
+ "mood-ready": {
+  "spans": 1,
+  "steps": 2,
+  "ms": 1000
+ },
+ "wave-ready": {
+  "spans": 6,
+  "steps": 3,
+  "ms": 1800
+ },
+ "sip-ready": {
+  "spans": 5,
+  "steps": 3,
+  "ms": 1900
+ },
+ "mood-strong": {
+  "spans": 1,
+  "steps": 2,
+  "ms": 1000
+ },
+ "wave-strong": {
+  "spans": 6,
+  "steps": 3,
+  "ms": 1800
+ },
+ "sip-strong": {
+  "spans": 5,
+  "steps": 3,
+  "ms": 1900
+ },
+ "mood-cozy": {
+  "spans": 1,
+  "steps": 2,
+  "ms": 1000
+ },
+ "wave-cozy": {
+  "spans": 6,
+  "steps": 3,
+  "ms": 1800
+ },
+ "sip-cozy": {
+  "spans": 5,
+  "steps": 3,
+  "ms": 1900
+ },
+ "mood-calm": {
+  "spans": 1,
+  "steps": 2,
+  "ms": 1000
+ },
+ "wave-calm": {
+  "spans": 6,
+  "steps": 3,
+  "ms": 1800
+ },
+ "sip-calm": {
+  "spans": 5,
+  "steps": 3,
+  "ms": 1900
+ },
+ "mood-sleepy": {
+  "spans": 1,
+  "steps": 2,
+  "ms": 1000
+ },
+ "wave-sleepy": {
+  "spans": 6,
+  "steps": 3,
+  "ms": 1800
+ },
+ "sip-sleepy": {
+  "spans": 5,
+  "steps": 3,
+  "ms": 1900
+ },
+ "mood-proud": {
+  "spans": 1,
+  "steps": 2,
+  "ms": 1000
+ },
+ "wave-proud": {
+  "spans": 6,
+  "steps": 3,
+  "ms": 1800
+ },
+ "sip-proud": {
+  "spans": 5,
+  "steps": 3,
+  "ms": 1900
+ },
+ "jump-ready": {
+  "spans": 4,
+  "steps": 4,
+  "ms": 1000
+ },
+ "jump-proud": {
+  "spans": 4,
+  "steps": 4,
+  "ms": 1000
+ },
+ "bloom": {
+  "spans": 1,
+  "steps": 15,
+  "ms": 900
+ },
+ "portrait": {
+  "spans": 1,
+  "steps": 0,
+  "ms": 1000
+ }
+}

@@ -9,6 +9,9 @@ import { useCycle } from '../hooks/useCycle'
 import { useProfile } from '../hooks/useProfile'
 import { useMotivationState } from '../features/dashboard/useMotivationState'
 import { todayLocalDate } from '../lib/localDate'
+import { mascotMood } from '../domain/mascot'
+import { Posy } from './Posy'
+import { useOpeningPlaying } from './opening'
 
 const SEEN_KEY = 'bloom-welcome-seen'
 const LOADING = Symbol('loading')
@@ -50,7 +53,8 @@ export function WelcomeSplash() {
   const [leaving, setLeaving] = useState(false)
   const startRef = useRef<HTMLDivElement>(null)
 
-  const show = !seen && todaysLog !== LOADING && !todaysLog && profile != null
+  const opening = useOpeningPlaying()
+  const show = !opening && !seen && todaysLog !== LOADING && !todaysLog && profile != null
 
   useEffect(() => {
     if (show) startRef.current?.focus()
@@ -61,6 +65,7 @@ export function WelcomeSplash() {
   const now = new Date()
   const day = getScheduledDay(now.getDay())
   const isRest = day.id === 'rest'
+  const mood = mascotMood({ completedToday: null, isRestDay: isRest, phase: phase ?? null, hour: now.getHours() })
 
   function leave(to?: string) {
     try {
@@ -86,21 +91,7 @@ export function WelcomeSplash() {
       style={{ paddingTop: 'max(env(safe-area-inset-top), 2rem)', paddingBottom: 'max(env(safe-area-inset-bottom), 1.5rem)' }}
     >
       <div className="flex flex-1 flex-col justify-center">
-        <svg viewBox="0 0 100 100" width="72" height="72" aria-hidden="true" className="mb-6">
-          {['#FF7BA9', '#FFC53D', '#86DCB6', '#7CC6FF', '#A292FF'].map((fill, i) => (
-            <ellipse
-              key={fill}
-              className="petal"
-              cx="50"
-              cy="27"
-              rx="13"
-              ry="22"
-              fill={fill}
-              style={{ ['--r' as string]: `${i * 72}deg`, animationDelay: `${240 + i * 70}ms` }}
-            />
-          ))}
-          <circle className="bud" cx="50" cy="50" r="11" fill="#FFF6EC" style={{ animationDelay: '620ms' }} />
-        </svg>
+        <Posy mood={mood} size={200} greet="wave" className="-ml-3 mb-3 shrink-0" />
 
         <div className="stagger">
           <p className="text-[17px] font-bold text-white/80">

@@ -10,9 +10,18 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <title>Bloom</title>
+  <link rel="preload" as="image" href="/src/assets/posy/bloom.webp" />
+  <style>
+    /* Posy as a bud while the app loads. OpeningScreen takes over in the same spot and opens her petals. */
+    .boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #FFF6EC; }
+    .boot span { position: relative; width: 240px; height: 240px; margin-bottom: 52px; animation: boot-bob 1.2s ease-in-out infinite; transform-origin: 50% 94%; }
+    .boot img { position: absolute; left: -7.5%; top: -10%; width: 115%; height: 115%; }
+    @keyframes boot-bob { 50% { transform: scale(1.02, 0.97); } }
+    @media (prefers-reduced-motion: reduce) { .boot span { animation: none; } }
+  </style>
 </head>
 <body>
-  <div id="root"></div>
+  <div id="root"><div class="boot" role="status" aria-label="Loading Bloom"><span><img src="/src/assets/posy/boot.webp" alt="" /></span></div></div>
   <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
+import { Posy } from '../../components/Posy'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { db } from '../../db'
@@ -139,6 +140,7 @@ export function Onboarding() {
       <div className="mx-auto w-full max-w-md space-y-4 p-4 pt-8">
         <header className="space-y-3 px-1">
           <StepDots current={1} />
+          <Posy mood="ready" size={156} greet="wave" className="-ml-1" />
           <h1 className="font-display text-[34px] font-extrabold leading-[1.1]">Welcome to Bloom. Tell us about you.</h1>
           <p className="text-label text-ink-500">
             Pre-filled to get you started — adjust anything that isn&rsquo;t right. It all stays on this phone.
@@ -189,6 +191,7 @@ export function Onboarding() {
         <header className="space-y-3 px-1">
           <BackButton label="Back" onClick={() => setStep('stats')} />
           <StepDots current={2} />
+          <Posy mood="strong" size={130} greet="nod" className="-ml-1" />
           <h1 className="font-display text-[34px] font-extrabold leading-[1.1]">What are you aiming for?</h1>
         </header>
 

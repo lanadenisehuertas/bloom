@@ -1,3 +1,4 @@
+import { Posy } from './Posy'
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react'
 
 type ToastInput = { message: string; undo?: () => void | Promise<void> }
@@ -40,7 +41,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             role="status"
             className="toast-in pointer-events-auto flex min-h-[52px] w-full max-w-md items-center justify-between gap-3 rounded-chip bg-ink-900 py-1.5 pl-4 pr-1.5 text-[15px] font-medium text-white"
           >
-            <span>{toast.message}</span>
+            <span className="flex items-center gap-2">
+              <Posy mood="ready" size={36} greet="nod" className="-ml-1 shrink-0" />
+              {toast.message}
+            </span>
             {toast.undo && (
               <button
                 type="button"

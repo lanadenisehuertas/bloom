@@ -17,6 +17,9 @@ import { WeekStrip } from './WeekStrip'
 import { useToast } from '../../components/Toast'
 import { CycleRing } from '../../components/CycleRing'
 import { useCountUp } from '../../hooks/useCountUp'
+import { Posy } from '../../components/Posy'
+import { posyReact } from '../../components/posyEvents'
+import { mascotLine, mascotMood } from '../../domain/mascot'
 
 const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 /** Eight cups is a common everyday target; the tile fills toward it. */
@@ -48,6 +51,13 @@ export function Dashboard() {
   const water = log?.waterCount ?? 0
   const shownWater = useCountUp(water, 350)
   const todaysWorkoutLog = workoutLogs.find((l) => l.date === todayIso)
+  const completed = todaysWorkoutLog?.completed
+  const mascot = {
+    completedToday: completed === 'full' || completed === 'minimal' ? completed : null,
+    isRestDay,
+    phase: phase ?? null,
+    hour: today.getHours(),
+  }
 
   return (
     <div className="space-y-4">
@@ -77,6 +87,15 @@ export function Dashboard() {
           </p>
         </Card>
       )}
+
+      {/* Posy stands on the edge of the hero card and speaks for today's plan. The
+          negative margin cancels the stack gap so her feet touch the card. */}
+      <div className="relative z-10 !-mb-[22px] flex items-end justify-end gap-1 pr-2">
+        <p className="mb-9 rounded-chip rounded-br-[4px] bg-white px-4 py-2.5 font-display text-[15px] font-bold leading-snug">
+          {mascotLine(mascot)}
+        </p>
+        <Posy mood={mascotMood(mascot)} size={148} greet="wave" tappable className="-mr-3 -mt-3 shrink-0" />
+      </div>
 
       {/* Hero: the one thing that matters today */}
       <Card tone="forest" className="relative overflow-hidden">
@@ -207,6 +226,7 @@ export function Dashboard() {
             type="button"
             onClick={() => {
               void updateToday({ waterCount: water + 1 })
+              posyReact('sip')
               toast({
                 message: `${water + 1} ${water + 1 === 1 ? 'cup' : 'cups'} of water today`,
                 undo: () => updateToday({ waterCount: water }),

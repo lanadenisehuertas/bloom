@@ -33,7 +33,7 @@ export function AppLayout() {
   const profile = useLiveQuery(() => db.profile.get('default'), [], LOADING)
 
   if (profile === LOADING) return null // still loading
-  if (!profile) return <Navigate to="/onboarding" replace />
+  if (!profile) return <Navigate to="/welcome" replace />
 
   return (
     <ToastProvider>

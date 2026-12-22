@@ -11,6 +11,8 @@ import { Onboarding } from './features/onboarding/Onboarding'
 import { AppLayout } from './AppLayout'
 
 export const router = createBrowserRouter([
+  // Lazy: people who already use the app never run the landing page's code.
+  { path: '/welcome', lazy: async () => ({ Component: (await import('./features/landing/LandingPage')).default }) },
   { path: '/onboarding', element: <Onboarding /> },
   {
     path: '/',

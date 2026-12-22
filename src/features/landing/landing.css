@@ -1,0 +1,231 @@
+/* Landing page only. Everything is scoped so the app screens stay as they are. */
+.landing { font-size: 18px; line-height: 1.5; }
+.landing-wrap { width: 100%; max-width: 1248px; margin-inline: auto; padding-inline: 24px; }
+.landing h1, .landing-h2 { font-family: "Nunito Variable", Nunito, sans-serif; font-weight: 800; letter-spacing: -0.02em; line-height: 1.04; text-wrap: balance; }
+.landing h1 { font-size: 40px; }
+.landing-h2 { font-size: 34px; }
+.landing h3 { text-wrap: balance; }
+.landing p { text-wrap: pretty; }
+@media (min-width: 1024px) {
+  .landing { font-size: 20px; }
+  .landing h1 { font-size: 72px; }
+  .landing-h2 { font-size: 52px; }
+}
+
+/* Two curves carry all the motion on this page: --glide for things arriving,
+   --soft for things travelling from A to B. Nothing bounces. */
+.landing { --glide: cubic-bezier(0.16, 1, 0.3, 1); --soft: cubic-bezier(0.5, 0, 0.1, 1); }
+
+.landing summary { list-style: none; }
+.landing summary::-webkit-details-marker { display: none; }
+.landing details[open] .landing-plus { transform: rotate(45deg); }
+
+/* Answers open to their real height where the browser can, and fade where it can't. */
+.landing details > p { transition: opacity 500ms var(--glide); }
+@starting-style { .landing details[open] > p { opacity: 0; } }
+@supports (interpolate-size: allow-keywords) {
+  .landing details { interpolate-size: allow-keywords; }
+  .landing details::details-content { height: 0; overflow: clip; transition: height 550ms var(--glide), content-visibility 550ms allow-discrete; }
+  .landing details[open]::details-content { height: auto; }
+}
+
+/* ---------------------------------------------------------------------------
+   Hero entrance, once: petals open in turn, the phone settles, the seal lands.
+   --------------------------------------------------------------------------- */
+.landing-petal { transform-origin: 0 0; animation: landing-petal 1200ms var(--glide) backwards; }
+.landing-enter { animation: landing-enter 1500ms var(--glide) 150ms backwards; }
+.landing-seal { animation: landing-seal 1100ms var(--glide) 900ms backwards; }
+@keyframes landing-petal { from { transform: scale(0.1); } }
+@keyframes landing-enter { from { translate: 0 110px; } }
+@keyframes landing-seal { from { scale: 0; rotate: -60deg; } }
+
+/* ---------------------------------------------------------------------------
+   Scroll: each diagram plays its point once. Text never hides or waits.
+   Animations are held on their first frame until useScrollReveal marks the block.
+   --------------------------------------------------------------------------- */
+.landing[data-motion] [data-reveal]:not([data-seen]) * { animation-play-state: paused !important; }
+.landing[data-motion] .m-stem,
+.landing[data-motion] .m-head,
+.landing[data-motion] .m-wipe,
+.landing[data-motion] .m-block,
+.landing[data-motion] .m-phone,
+.landing[data-motion] .m-pop,
+.landing[data-motion] .m-fill,
+.landing[data-motion] .m-drop,
+.landing[data-motion] .m-marker { animation: 1200ms var(--glide) var(--d, 0ms) backwards; }
+
+.landing[data-motion] .m-stem { animation-name: landing-stem; }
+.landing[data-motion] .m-head { animation-name: landing-head; }
+/* 112 small parts: waiting as paused animations, each would take its own layer and
+   slow the wheel above. So they wait in the start pose and animate only once seen. */
+.landing[data-motion] [data-reveal]:not([data-seen]) :is(.m-stem, .m-head) { animation: none; }
+.landing[data-motion] [data-reveal]:not([data-seen]) .m-stem { transform: scaleY(0); }
+.landing[data-motion] [data-reveal]:not([data-seen]) .m-head { transform: translateY(var(--h)) scale(0.2); }
+.landing[data-motion] .m-wipe { animation-name: landing-wipe; animation-duration: 2400ms; animation-timing-function: var(--soft); }
+.landing[data-motion] .m-block { animation-name: landing-block; }
+.landing[data-motion] .m-phone { animation-name: landing-phone; animation-duration: 1400ms; }
+.landing[data-motion] .m-pop { animation-name: landing-pop; animation-duration: 1000ms; }
+.landing[data-motion] .m-fill { animation-name: landing-fill; animation-duration: 900ms; }
+.landing[data-motion] .m-drop { animation-name: landing-drop; animation-duration: 800ms; animation-timing-function: var(--soft); }
+.landing[data-motion] .m-marker { animation-name: landing-marker; animation-timing-function: var(--soft); }
+
+@keyframes landing-stem { from { transform: scaleY(0); } }
+@keyframes landing-head { from { transform: translateY(var(--h)) scale(0.2); } }
+@keyframes landing-wipe { from { clip-path: inset(-10% 100% -10% 0); } to { clip-path: inset(-10% 0 -10% 0); } }
+@keyframes landing-block { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
+@keyframes landing-phone { from { transform: translateY(var(--rise, 140px)); } }
+@keyframes landing-pop { from { transform: scale(0.86); } }
+@keyframes landing-fill { from { transform: scaleX(0); } }
+@keyframes landing-drop { from { transform: scaleX(1); } }
+@keyframes landing-marker { from { background-size: 0 100%; } }
+@keyframes landing-turn { to { rotate: 50deg; translate: 0 60px; } }
+@keyframes landing-drift { to { translate: 0 var(--drift); } }
+@keyframes landing-pan { to { transform: translateY(calc(var(--crop) - 100%)); } }
+
+.m-stem { transform-box: fill-box; transform-origin: 50% 100%; }
+.m-head { transform-box: fill-box; transform-origin: center; transition: scale 600ms var(--glide); }
+.m-fill, .m-drop { transform-origin: left; }
+.m-drop { transform: scaleX(0); }
+
+/* A flat highlighter stroke behind the few words that matter most. */
+.m-marker { background: linear-gradient(var(--marker, #FFC53D), var(--marker, #FFC53D)) no-repeat 0 0 / 100% 100%; -webkit-box-decoration-break: clone; box-decoration-break: clone; border-radius: 6px; padding: 0.05em 0.25em; margin-inline: -0.25em; }
+
+/* Stacked versions of one block: the old text leaves first, the new one follows. */
+.landing-stack { display: grid; }
+.landing-stack > * { grid-area: 1 / 1; min-width: 0; opacity: 0; visibility: hidden; transform: translateY(6px); transition: opacity 220ms ease-out, visibility 220ms, transform 220ms ease-out; }
+.landing-stack > [data-active="true"] { opacity: 1; visibility: visible; transform: none; transition: opacity 600ms var(--glide) 120ms, visibility 0s, transform 700ms var(--glide) 120ms; }
+/* Opens to its own height, so the steps below slide instead of jumping. */
+.landing-fold { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows 600ms var(--glide), opacity 300ms ease-out, visibility 600ms; }
+.landing-fold[data-open="true"] { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
+.landing .slide-in-next, .landing .slide-in-prev { animation-duration: 800ms; animation-timing-function: var(--glide); }
+/* One sheet of colour per phase, crossfaded: only opacity changes, so it stays smooth. */
+.landing-tint { opacity: 0; transition: opacity 1000ms ease; }
+.landing-tint[data-active="true"] { opacity: 1; }
+.turning { position: relative; }
+.turning[data-turning] > img { opacity: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.landing) { scroll-behavior: smooth; }
+  .landing [data-reveal] { view-timeline: --block; }
+  /* Tied to the scroll itself, so it moves exactly as fast as your finger does. */
+  @supports (animation-timeline: scroll()) {
+    .landing-turn { animation: landing-turn linear both; animation-timeline: scroll(root); animation-range: 0 900px; }
+    .landing-drift { animation: landing-drift linear both; animation-timeline: scroll(root); animation-range: 0 900px; }
+    .landing-seal { animation: landing-seal 1100ms var(--glide) 900ms backwards, landing-drift linear both; animation-timeline: auto, scroll(root); animation-range: normal, 0 900px; }
+    .landing[data-motion] [data-reveal] .m-phone.m-phone { animation: landing-phone cubic-bezier(0.3, 0.6, 0.3, 1) both; animation-timeline: --block; animation-range: entry 0% cover 50%; animation-play-state: running !important; }
+    /* No hover on touch, so the cropped screens pan as they pass instead. */
+    @media (hover: none) {
+      .landing-tile img { animation: landing-pan cubic-bezier(0.4, 0, 0.6, 1) both; animation-timeline: --block; animation-range: cover 45% cover 85%; animation-play-state: running !important; }
+    }
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Posy, the mascot. Frames sit in one sheet; Posy.tsx picks the frame.
+   --------------------------------------------------------------------------- */
+.posy { background-repeat: no-repeat; background-position: 0 0; }
+.posy-mood { opacity: 0; transform: scale(0.94); transform-origin: 50% 94%; transition: opacity 350ms ease-out, transform 700ms var(--glide); }
+.posy-mood[data-active="true"] { opacity: 1; transform: none; }
+
+/* ---------------------------------------------------------------------------
+   Late period: a native range lined up with the petals, one stop per day.
+   --------------------------------------------------------------------------- */
+.landing-slide { transition: translate 700ms var(--glide); }
+.landing-guess { transition: fill 500ms ease-out; }
+.landing-day-petal { opacity: 1; transition: opacity 400ms ease-out; }
+.landing-day-petal[data-on="false"] { opacity: 0; }
+.landing-expected { position: relative; width: max-content; margin-left: calc((var(--before) + 0.5) / var(--strip) * 100%); padding-bottom: 14px; transform: translateX(-50%); }
+.landing-expected::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 2px; height: 10px; background: #17171F; }
+.landing-late { --thumb: 40px; width: calc(var(--days) / var(--strip) * 100%); margin-left: calc(var(--before) / var(--strip) * 100%); }
+.landing-late input { appearance: none; display: block; height: 56px; margin: 0 0 0 calc((100% / var(--days) - var(--thumb)) / 2); width: calc(100% - 100% / var(--days) + var(--thumb)); background: none; cursor: grab; touch-action: pan-y; }
+.landing-late input:active { cursor: grabbing; }
+.landing-late input:focus-visible { outline-offset: 0; border-radius: 99px; }
+.landing-late input::-webkit-slider-runnable-track { height: 6px; border-radius: 99px; background: #17171F; }
+.landing-late input::-moz-range-track { height: 6px; border-radius: 99px; background: #17171F; }
+.landing-late input::-webkit-slider-thumb { appearance: none; width: var(--thumb); height: var(--thumb); margin-top: -17px; border: 5px solid #fff; border-radius: 50%; background: #17171F; transition: scale 400ms var(--glide); }
+.landing-late input::-moz-range-thumb { box-sizing: border-box; width: var(--thumb); height: var(--thumb); border: 5px solid #fff; border-radius: 50%; background: #17171F; }
+
+/* ---------------------------------------------------------------------------
+   Food: a picked dish rises onto a plate. Every dish is always fully visible.
+   --------------------------------------------------------------------------- */
+.landing-plate { transform: translateY(-50%) scale(0.5); opacity: 0; transition: transform 700ms var(--glide), opacity 250ms ease-out; }
+.landing-dish-art { transform: scale(0.94); transition: transform 700ms var(--glide); }
+.landing-tick { transform: scale(0); transition: transform 500ms var(--glide); }
+.landing-dish[aria-pressed="true"] .landing-plate { transform: translateY(-50%); opacity: 1; }
+.landing-dish[aria-pressed="true"] .landing-dish-art { transform: scale(0.74); }
+.landing-dish[aria-pressed="true"] .landing-tick { transform: none; }
+/* Torn paper edge. */
+.landing-slip { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), 95% 100%, 90% calc(100% - 14px), 85% 100%, 80% calc(100% - 14px), 75% 100%, 70% calc(100% - 14px), 65% 100%, 60% calc(100% - 14px), 55% 100%, 50% calc(100% - 14px), 45% 100%, 40% calc(100% - 14px), 35% 100%, 30% calc(100% - 14px), 25% 100%, 20% calc(100% - 14px), 15% 100%, 10% calc(100% - 14px), 5% 100%, 0 calc(100% - 14px)); }
+@media (prefers-reduced-motion: reduce) {
+  .landing-slide, .landing-guess, .landing-day-petal, .landing-plate, .landing-dish-art, .landing-tick, .posy-mood { transition: none; }
+}
+
+/* ---------------------------------------------------------------------------
+   Hover: only where there is a real pointer, and only to show what a thing does.
+   --------------------------------------------------------------------------- */
+/* useTilt turns these toward the pointer; the parent gives them depth. */
+:has(> .tilt) { perspective: 1100px; }
+.landing-flower { position: relative; transition: transform 900ms var(--glide); }
+.landing-tile img { transition: transform 1500ms var(--soft); }
+.landing-nudge, .landing-dot, .landing-plus { transition: transform 500ms var(--glide) !important; }
+.landing summary { transition: color 300ms ease-out; }
+.landing footer a { text-decoration-color: rgb(255 255 255 / 0.5); transition: text-decoration-color 300ms ease-out; }
+/* The rose fill grows out of the little flower. */
+.landing-cta { position: relative; isolation: isolate; overflow: hidden; transition: transform 500ms var(--glide); }
+.landing-cta::before { content: ""; position: absolute; z-index: -1; left: 38px; top: 50%; width: 28px; height: 28px; margin: -14px; border-radius: 50%; background: #C42557; transform: scale(0); transition: transform 800ms var(--glide); }
+@media (hover: hover) and (pointer: fine) {
+  .landing-cta:hover::before { transform: scale(16); }
+  .landing-cta:hover .landing-flower { transform: rotate(144deg); }
+  /* The flower under the pointer lifts and its neighbours lean in with it. */
+  .landing-plant:hover .m-head { scale: 1.5; }
+  .landing-plant:hover + .landing-plant .m-head, .landing-plant:has(+ .landing-plant:hover) .m-head { scale: 1.22; }
+  .landing-step:hover .landing-nudge { transform: translateX(8px); }
+  .landing-step:hover .landing-dot { transform: scale(1.08); }
+  .landing-pill[aria-pressed="false"]:hover { background-color: var(--tint); }
+  .posy-moods:hover .posy-mood { background-position: 0 100%; }
+  .landing-late input:hover::-webkit-slider-thumb { scale: 1.12; }
+  .landing-dish:hover .landing-dish-art { transform: scale(1) rotate(-4deg); }
+  .landing-dish[aria-pressed="true"]:hover .landing-dish-art { transform: scale(0.8) rotate(-4deg); }
+  .landing-install:hover .landing-nudge { transform: translateY(-5px); }
+  .landing summary:hover { color: #C42557; }
+  .landing summary:hover .landing-plus { transform: rotate(90deg); }
+  .landing details[open] summary:hover .landing-plus { transform: rotate(45deg); }
+  .landing footer a:hover { text-decoration-color: #fff; }
+  /* Pointing at a day previews the 5 days a tap would fill. */
+  .landing-day:hover,
+  .landing-day:hover + .landing-day,
+  .landing-day:hover + .landing-day + .landing-day,
+  .landing-day:hover + .landing-day + .landing-day + .landing-day,
+  .landing-day:hover + .landing-day + .landing-day + .landing-day + .landing-day { box-shadow: inset 0 0 0 3px #C42557; }
+  @media (prefers-reduced-motion: no-preference) {
+    .landing-tile:hover img { transform: translateY(calc(var(--crop) - 100%)); }
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Flat phone. Same rose metal, bezel and camera pill as the 3D renders.
+   --------------------------------------------------------------------------- */
+.device { position: relative; border-radius: 52px; padding: 4px; text-align: left; color: #17171F; background: linear-gradient(90deg, #A8425E, #FFD3DE 2%, #D9748F 6%, #D9748F 94%, #FFD3DE 98%, #A8425E); }
+/* Depth only exists while a phone is turned. Twelve slices on every phone all the
+   time would slow down scrolling. */
+.device[data-tilted] { transform-style: preserve-3d; }
+.device[data-tilted] > .device-slice { display: block; }
+.device[data-tilted] > .device-key { translate: 0 0 -11px; }
+.device-slice { display: none; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(90deg, #A8425E, #D9748F 12%, #D9748F 88%, #A8425E); }
+.device-key { position: absolute; width: 4px; border-radius: 2px; background: #A8425E; }
+.device-bezel { position: relative; height: 100%; border-radius: 48px; padding: 9px; background: #17171F; }
+.device-screen { display: flex; height: 100%; flex-direction: column; overflow: hidden; border-radius: 39px; background: #FFF6EC; }
+.device-status { position: relative; display: flex; height: 46px; flex: none; align-items: center; justify-content: space-between; padding: 4px 20px 0 28px; font-size: 15px; font-weight: 700; line-height: 1; }
+.device-pill { position: absolute; left: 50%; top: 10px; width: 84px; height: 25px; margin-left: -42px; border-radius: 99px; background: #17171F; }
+.device:not(.device-crop) .device-screen { height: auto; aspect-ratio: 390 / 844; }
+/* Dark behind the nav, so no cream line shows in the rounded corners. */
+.device-screen:has(.device-nav) { background: linear-gradient(#FFF6EC 95%, #17171F 95%); }
+.device-app { min-height: 0; flex: 1; overflow: hidden; }
+/* 24px of every cropped phone hides below its tile, so tilting never shows the cut. */
+.device-crop { margin-bottom: -24px; transform-origin: 50% 100%; }
+.device-crop .device-app { padding-bottom: 24px; }
+.device-crop, .device-crop .device-bezel, .device-crop .device-screen { border-bottom-left-radius: 0; border-bottom-right-radius: 0; padding-bottom: 0; }
+@media (max-width: 639px) {
+  .device { padding: 3px; }
+  .device-bezel { padding: 6px; }
+}

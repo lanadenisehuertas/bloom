@@ -41,8 +41,12 @@ export interface Pose {
 }
 
 export const TORSO = 27
-const ARM = 23
+/** Her arms and legs are stubby: this share of the length the poses were drawn with. */
+export const LIMB = 0.55
+const ARM = 23 * LIMB
 const LEG = 22
+/** Lying down, longer legs keep a bridge looking like a bridge. */
+const legShare = (p: Pose) => (p.stretch > 1 ? 0.8 : LIMB)
 const NECK_TO_FACE = 31
 
 const rad = (deg: number) => (deg * Math.PI) / 180
@@ -63,7 +67,7 @@ export function joint(a: Point, b: Point, part: number, fold: number): Point {
 
 export function solve(p: Pose) {
   const trunk = TORSO * p.stretch
-  const leg = LEG * (1 + (p.stretch - 1) / 2)
+  const leg = LEG * legShare(p) * (1 + (p.stretch - 1) / 2)
   const neck = along(p.hip, p.torso, trunk)
   const shoulder = along(p.hip, p.torso, trunk - 5)
   const side = (from: Point, sign: number, k: number): Point => [
@@ -89,6 +93,66 @@ export function solve(p: Pose) {
 }
 
 export type Joints = ReturnType<typeof solve>
+
+const toward = (root: Point, p: Point, k: number): Point => [root[0] + (p[0] - root[0]) * k, root[1] + (p[1] - root[1]) * k]
+
+/**
+ * Shortens a pose drawn for long limbs to her stubby ones. Hands and feet move toward
+ * their shoulder or hip, then the whole body drops until whatever held her up (feet,
+ * hands on the mat, her back) is back where it was, and planted hands and feet stay put.
+ */
+type End = 'handL' | 'handR' | 'footL' | 'footR'
+function limbRoots(p: Pose): Record<End, Point> {
+  const shoulder = along(p.hip, p.torso, TORSO * p.stretch - 5)
+  const side = (from: Point, sign: number, k: number): Point => [
+    from[0] + Math.cos(rad(p.torso)) * p.width * k * sign,
+    from[1] + Math.sin(rad(p.torso)) * p.width * k * sign,
+  ]
+  return { handL: side(shoulder, -1, 1), handR: side(shoulder, 1, 1), footL: side(p.hip, -1, 0.75), footR: side(p.hip, 1, 0.75) }
+}
+
+/**
+ * `anchor` is the clip's average pose: a planted or `held` hand or foot is pulled in
+ * toward where the body is on average, so it stays put while the body moves over it.
+ * `keys` are the clip's key poses; a hand or foot that lifts lets go gradually, so she never snaps.
+ */
+export function stubby(p: Pose, anchor: Pose = p, held: End[] = [], keys: Pose[] = [p]): Pose {
+  const neck = along(p.hip, p.torso, TORSO * p.stretch)
+  const roots = limbRoots(p)
+  const still = limbRoots(anchor)
+  const ends = Object.keys(roots) as End[]
+  // What carries her weight: feet on the floor or a step, hands on the mat, her back or seat.
+  const ground = (k: End) => Math.max(...keys.map((key) => key[k][1]))
+  const planted = ends.filter((k) => ground(k) >= (k.startsWith('foot') ? 150 : 165))
+  const lift = (k: End) => Math.max(0, ground(k) - p[k][1])
+  const grip = (k: End) => (planted.includes(k) ? Math.max(0, 1 - lift(k) / 14) : 0)
+  const short = Object.fromEntries(ends.map((k) => {
+    // Raised arms go out to the sides more than up, so short arms still pass beside her big head
+    // and not over her face. They reach further when she pushes against a wall or table.
+    const raised = Math.max(0, Math.min(1, (neck[1] - p[k][1]) / 40))
+    const share = k.startsWith('foot') ? legShare(p) : held.includes(k) ? 0.85 : LIMB
+    const q = toward(roots[k], p[k], share)
+    const facing = p.width > 5
+    if (facing && !k.startsWith('foot') && !held.includes(k)) {
+      q[0] += (p[k][0] - roots[k][0]) * 0.4 * raised
+      // Hands hanging at her sides stay outside her round belly.
+      const out = p[k][0] - p.hip[0]
+      if (Math.abs(out) >= 20 && p[k][1] > 140) q[0] = p.hip[0] + Math.sign(out) * Math.max(31, Math.abs(q[0] - p.hip[0]))
+    }
+    q[0] = mix(q[0], still[k][0] + (p[k][0] - still[k][0]) * share, held.includes(k) ? 1 : grip(k))
+    return [k, q]
+  })) as Record<End, Point>
+  const lowest = Math.min(...planted.map(lift))
+  const rests = [...planted.map((k) => p[k][1] - short[k][1] + 3 * (lift(k) - lowest)), ...[p.hip, neck].filter((q) => q[1] >= 160).map(() => 0)]
+  const drop = rests.length ? Math.max(0, Math.min(...rests)) : 0
+  const down = (q: Point): Point => [q[0], q[1] + drop]
+  const out = { ...p, hip: down(p.hip) }
+  for (const k of ends) {
+    const q = down(short[k])
+    out[k] = [q[0], mix(q[1], Math.max(q[1], p[k][1]), grip(k))]
+  }
+  return out
+}
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 

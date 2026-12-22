@@ -16,7 +16,7 @@ EVERY = int(args[3]) if len(args) > 3 else 1
 SIZE = int(os.environ.get("POSY_SIZE", "440"))
 
 HEX = dict(blush="FF7BA9", rose="C42557", sun="FFC53D", mint="86DCB6", forest="14675A", coral="FF7F4D",
-           lilac="A292FF", sky="7CC6FF", cream="FFF6EC", ink="17171F", leaf="2FA37A", white="FFFFFF", sand="F0DDC9")
+           lilac="A292FF", sky="7CC6FF", cream="FFF6EC", ink="17171F", white="FFFFFF", sand="F0DDC9")
 
 
 def lin(h):
@@ -246,18 +246,6 @@ PETAL = petal_mesh()
 PETAL_COLOURS = os.environ.get("POSY_PETALS", "blush,sun,sky,lilac,coral").split(",")
 
 
-def leaf_mesh():
-    me = unit_sphere(24, 16)
-    for v in me.vertices:
-        x, y, z = v.co
-        t = (x + 1) / 2
-        v.co = (.125 + x * .125, y * .028 + .25 * (z * .07) ** 2, z * .078 * math.sin(math.pi * min(1, t * .9 + .1)) ** .7)
-    return me
-
-
-LEAF = leaf_mesh()
-
-
 def P(p, y=0.0):
     return Vector(((p[0] - 100) / 100, y, (188 - p[1]) / 100))
 
@@ -321,7 +309,8 @@ def head(f, clip, face, grow):
         room = centre.z - .07
         if side_on and reach > room:
             fold = -math.acos(max(0, min(1, room / reach)))
-        o.matrix_world = m @ Matrix.Translation((0, .115, 0)) @ Matrix.Rotation(math.radians(72 * i), 4, "Y") @ Matrix.Rotation(fold, 4, "X") @ Matrix.Scale(g, 4)
+        # Side-on, the petals sit further back so none pokes through her body.
+        o.matrix_world = m @ Matrix.Translation((0, .30 if side_on else .115, 0)) @ Matrix.Rotation(math.radians(72 * i), 4, "Y") @ Matrix.Rotation(fold, 4, "X") @ Matrix.Scale(g, 4)
     a, d, b = .355, .245, .335
     o = ball((0, 0, 0), (a, d, b), "face")
     o.matrix_world = m @ o.matrix_world
@@ -369,28 +358,34 @@ def head(f, clip, face, grow):
         tube([on(u * .045, -.068 - .026 * (1 - u * u), .003) for u in [i / 10 * 2 - 1 for i in range(11)]], .0105 * s, "ink")
 
 
-def props(f, clip, hl, hr, kl, kr, hipl, hipr):
+def props(f, clip, hl, hr, kl, kr, hipl, hipr, neck):
     side = clip.get("side")
+    # Furniture stays where it was in her first frame.
+    f0 = clip["frames"][0]
     for p in clip.get("props") or []:
         if p == "mat":
             rounded_box((0, 0, .03), (2.02, .74, .06), .028, "lilac")
         elif p == "box":
-            rounded_box((.27, 0, .09), (.56, .5, .18), .05, "lilac")
+            top = P(f0["footR"]).z - .1
+            rounded_box((.27, 0, top / 2), (.56, .5, top), .05, "lilac")
         elif p == "bench":
-            rounded_box((-.42, 0, .30), (.62, .46, .13), .055, "lilac")
+            top = P(f0["neck"]).z - .16
+            rounded_box((-.42, 0, top - .065), (.62, .46, .13), .055, "lilac")
             for x in (-.66, -.18):
-                rounded_box((x, 0, .13), (.07, .34, .26), .03, "forest")
+                rounded_box((x, 0, (top - .13) / 2), (.07, .34, top - .13), .03, "forest")
         elif p == "table":
-            rounded_box((-.48, 0, .31), (.60, .52, .08), .035, "sun")
-            for x in (-.70, -.26):
-                rounded_box((x, 0, .14), (.07, .4, .28), .03, "coral")
+            top, x0 = min(P(f0["handL"]).z, P(f0["handR"]).z) - .1, min(P(f0["handL"]).x, P(f0["handR"]).x) + .1
+            rounded_box((x0 - .3, 0, top - .04), (.60, .52, .08), .035, "sun")
+            for x in (x0 - .52, x0 - .08):
+                rounded_box((x, 0, (top - .08) / 2), (.07, .4, top - .08), .03, "coral")
         elif p == "wall":
-            rounded_box((-.55, .1, .85), (.16, 1.0, 1.7), .05, "sky")
+            rounded_box((min(P(f0["handL"]).x, P(f0["handR"]).x) - .17, .1, .85), (.16, 1.0, 1.7), .05, "sky")
         elif p == "chair":
-            rounded_box((-.62, 0, .50), (.36, .36, .08), .035, "sun")
-            for x in (-.74, -.50):
+            top, x0 = P(f0["handL"]).z - .13, P(f0["handL"]).x - .08
+            rounded_box((x0, 0, top), (.36, .36, .08), .035, "sun")
+            for x in (x0 - .12, x0 + .12):
                 for y in (-.13, .13):
-                    rounded_box((x, y, .24), (.05, .05, .48), .022, "coral")
+                    rounded_box((x, y, (top - .04) / 2), (.05, .05, top - .04), .022, "coral")
         elif p == "dumbbells":
             for h in (hl, hr):
                 dumbbell(h, "y" if side else "x")
@@ -412,9 +407,9 @@ def props(f, clip, hl, hr, kl, kr, hipl, hipr):
             tube([Vector((-.9, 0, hl.z)), (hl + hr) / 2], .018, "coral")
         elif p in ("bandKnees", "bandAnkles"):
             if p == "bandKnees":
-                a, b, r = kl.lerp(hipl, .3), kr.lerp(hipr, .3), .120
+                a, b, r = kl.lerp(hipl, .3), kr.lerp(hipr, .3), .158
             else:
-                a, b, r = P(f["footL"], -.0) + Vector((0, 0, .15)), P(f["footR"], -.0) + Vector((0, 0, .15)), .112
+                a, b, r = P(f["footL"], -.0) + Vector((0, 0, .15)), P(f["footR"], -.0) + Vector((0, 0, .12)), .150
             # A loop around both legs: a stadium in the plane across them.
             if side:
                 d = (hipr - kr).normalized()
@@ -422,7 +417,8 @@ def props(f, clip, hl, hr, kl, kr, hipl, hipr):
                 u, v = Vector((0, 1, 0)), d.cross(Vector((0, 1, 0))).normalized()
             else:
                 u = (a - b).normalized()
-                v = Vector((0, 1, 0))
+                # Her round belly hangs over her ankles, so the band sits in front of it.
+                v = Vector((0, 1.65 if p == "bandAnkles" else 1, 0))
             loop = [a + (u * math.cos(t) + v * math.sin(t)) * r for t in [(-.5 + i / 10) * math.pi for i in range(11)]]
             loop += [b + (u * math.cos(t) + v * math.sin(t)) * r for t in [(.5 + i / 10) * math.pi for i in range(11)]]
             tube(loop, .022, "coral", cyclic=True)
@@ -471,19 +467,19 @@ def build(clip, f, i, n):
     steps = 14
     for k in range(steps + 1):
         t = k / steps
-        r = .200 * (1 - t) + .140 * t
+        r = .225 * (1 - t) + .150 * t
         skin.append((hip.lerp(neck, t), r))
     for a, m, b in ((hipl, kl, fl), (hipr, kr, fr)):
         pts = bend(a, m, b + (m - b).normalized() * .05)
-        skin += [(p, .100 - .012 * (q / len(pts))) for q, p in enumerate(pts)]
+        skin += [(p, .135 - .012 * (q / len(pts))) for q, p in enumerate(pts)]
     if clip.get("portrait"):
         head(f, clip, clip["face"], lambda p: 1)
         return
     fused(skin, "mint")
     for a, m, b in ((sl, el, hl), (sr, er, hr)):
         pts = bend(a, m, b)
-        arm = [(p, .076 + .006 * (q / len(pts))) for q, p in enumerate(pts)]
-        arm.append((b, .098 * (1 + (f["handScale"] - 1) * .4)))
+        arm = [(p, .104 + .008 * (q / len(pts))) for q, p in enumerate(pts)]
+        arm.append((b, .122 * (1 + (f["handScale"] - 1) * .4)))
         fused(arm, "mint", .0125, 8)
 
     for foot, deg, k in ((fl, f["toeL"], -1), (fr, f["toeR"], 1)):
@@ -495,14 +491,6 @@ def build(clip, f, i, n):
             else:
                 shoe(foot, math.radians(-90 + 34 * k), deg, True)
 
-    # A collar of two leaves where the stem meets the flower.
-    up = (neck - hip).normalized()
-    if not clip.get("portrait"):
-        for k in (-1, 1):
-            o = add(LEAF.copy(), "leaf")
-            base = hip.lerp(neck, .80) + (Vector((0, -.168, 0)) if not side else Vector((0, -.168, 0)))
-            frame = Matrix((( up.z, 0, up.x), (0, 1, 0), (-up.x, 0, up.z))).to_4x4()
-            o.matrix_world = Matrix.Translation(base) @ frame @ Matrix.Scale(k, 4, (1, 0, 0)) @ Matrix.Rotation(math.radians(24), 4, "Y") @ Matrix.Rotation(math.radians(14), 4, "Z") @ Matrix.Scale(.82, 4)
 
     if clip.get("bloom"):
         def grow(p):
@@ -515,7 +503,7 @@ def build(clip, f, i, n):
     face = clip["faces"][i] if clip.get("faces") else clip["face"]
     head(f, clip, face, grow)
     if not clip.get("portrait"):
-        props(f, clip, hl, hr, kl, kr, hipl, hipr)
+        props(f, clip, hl, hr, kl, kr, hipl, hipr, neck)
 
 
 def clear():

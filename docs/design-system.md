@@ -125,7 +125,7 @@ Everything has a finished still state, and `prefers-reduced-motion` collapses it
 ## Posy, the mascot
 
 A soft 3D flower character: five plump petals in the block colours (blush, sun, sky, lilac, coral),
-a round cream face, one smooth mint body, a two-leaf collar and white and coral trainers. She is
+a round cream face, one smooth, chubby mint body with stubby arms and legs, and white and coral trainers. Nothing sits on her chest. She is
 the only 3D thing in the app; every other surface stays flat.
 
 - **Use `<Posy mood size greet tappable />`**, not `Mascot` directly. `Mascot` shows one picture; `Posy` animates her.
